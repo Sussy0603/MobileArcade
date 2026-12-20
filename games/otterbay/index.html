@@ -104,8 +104,19 @@ h3{margin:14px 0 8px;font-size:1.05em}
 #scene{position:absolute;inset:0;overflow:hidden;touch-action:manipulation;z-index:0}
 #sceneBg{position:absolute;inset:0;width:100%;height:100%}
 #props{position:absolute;inset:0;pointer-events:none}
+#waveL{position:absolute;top:0;bottom:0;left:-10%;width:120%;pointer-events:none;will-change:transform;animation:wv 8s linear infinite}
+#waveL svg{width:100%;height:100%;display:block}
+body.paused *{animation-play-state:paused!important}
+@keyframes wv{from{transform:translateX(0)}to{transform:translateX(8.3333%)}}
 #otters{position:absolute;inset:0}
-.ot{position:absolute;width:var(--os);height:calc(var(--os) * .667);margin:calc(var(--os) * -.5) 0 0 calc(var(--os) * -.5);transform-origin:50% 70%;will-change:transform,left,top}
+#decor{position:absolute;inset:0;pointer-events:none}
+.dcr{position:absolute;font-size:34px;line-height:1;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;transform:translate(-50%,-85%)}
+.dcr.drag{font-size:42px}
+.tile.placed{outline:3px solid var(--mint2);outline-offset:-3px}
+.tile.mast{box-shadow:0 0 0 3px var(--gold),0 3px 0 var(--line)}
+.tile .star{position:absolute;top:4px;left:6px;font-size:13px}
+.bkhd{margin:12px 2px 6px;font-weight:900;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ot{position:absolute;left:0;top:0;width:var(--os);height:calc(var(--os) * .667);margin:calc(var(--os) * -.5) 0 0 calc(var(--os) * -.5);transform-origin:50% 70%;will-change:transform}
 .ot .flip{width:100%;height:100%}
 .ot .bob{width:100%;height:100%;transform-origin:50% 70%;position:relative}
 .ot svg{width:100%;height:100%;overflow:visible;display:block}
@@ -136,8 +147,8 @@ h3{margin:14px 0 8px;font-size:1.05em}
 @keyframes fxup{from{opacity:1;transform:translate(-50%,0) scale(.7)}30%{transform:translate(-50%,-14px) scale(1.15)}to{opacity:0;transform:translate(-50%,-54px) scale(1)}}
 .splash{position:absolute;pointer-events:none;width:9px;height:9px;border-radius:50%;background:#fff;z-index:8;animation:spl .7s ease-out forwards}
 @keyframes spl{to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
-.wash{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;z-index:12;animation:washIn .6s ease,wob 1s ease-in-out .6s infinite alternate;filter:drop-shadow(0 0 6px #fff)}
-.wash svg{width:100%;height:100%}
+.wash{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;z-index:12;animation:washIn .6s ease,wob 1s ease-in-out .6s infinite alternate}
+.wash svg{width:100%;height:100%;filter:drop-shadow(0 0 6px #fff)}
 @keyframes washIn{from{transform:scale(0) translateY(20px)}to{transform:scale(1)}}
 #sideL{position:absolute;left:8px;bottom:10px;display:flex;flex-direction:column;gap:9px;z-index:10}
 #sideR{position:absolute;right:8px;bottom:10px;display:flex;flex-direction:column;gap:9px;z-index:10}
@@ -151,9 +162,9 @@ h3{margin:14px 0 8px;font-size:1.05em}
 #gran .bdg{position:absolute;top:-2px;right:-2px;background:var(--bad);color:#fff;border-radius:99px;font-size:12px;font-weight:900;width:21px;height:21px;display:grid;place-items:center;animation:wob .5s infinite alternate}
 #x2chip{position:absolute;top:52px;right:8px;z-index:10;background:#fffd;border-radius:99px;padding:7px 11px;font-weight:900;box-shadow:0 3px 0 #0002;font-size:.9em}
 @keyframes wob{from{transform:rotate(-6deg)}to{transform:rotate(6deg)}}
-#gull{position:absolute;z-index:15;width:74px;height:50px;display:none;filter:drop-shadow(0 0 10px #ffe066)}
-#gull svg{width:74px;height:50px}
-#nightTint{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#141a55cc,#1d2a66aa);mix-blend-mode:multiply;opacity:0;transition:opacity 2s;z-index:5}
+#gull{position:absolute;left:0;top:0;z-index:15;width:74px;height:50px;display:none;will-change:transform}
+#gull svg{width:74px;height:50px;filter:drop-shadow(0 0 10px #ffe066)}
+#nightTint{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#141a55cc,#1d2a66aa);opacity:0;transition:opacity 2s;z-index:5}
 #weather{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
 .drop{position:absolute;top:-20px;width:2px;height:14px;background:#ffffffaa;border-radius:2px;animation:fall linear infinite}
 @keyframes fall{to{transform:translateY(110vh)}}
@@ -255,6 +266,7 @@ h3{margin:14px 0 8px;font-size:1.05em}
       <div class="view on" id="vBay">
         <div id="scene">
           <svg id="sceneBg" preserveAspectRatio="xMidYMid slice"></svg>
+          <div id="waveL"></div>
           <div id="props"></div>
           <div id="otters"></div>
           <div id="washes"></div>
@@ -373,9 +385,13 @@ const CONFIG = {
   AD_FREE_UP_H: 4,                     // "next upgrade free": once every 4 h
   /* rare otter ad: once a day */
 
-  /* ---- New Tide (restart for a bonus) ---- */
-  TIDE_AREAS: 4,                       // areas open before New Tide unlocks
-  TIDE_BONUS: 0.25,                    // +25% shells forever, per New Tide
+  /* ---- New Tide (rebirth, same rules as Fishies) ---- */
+  TIDE_BASE: 2e6,                      // shells earned this run for 10 Sea Glass (first New Tide)
+  TIDE_GROW: 5,                        // ...x5 more needed after each New Tide
+  TIDE_MIN: 10,                        // need at least 10 Sea Glass to start a New Tide
+  GLASS_BONUS: 0.03,                   // each Sea Glass = +3% shells forever
+  GLASS_START: 150,                    // head start: 150 shells per Sea Glass
+  SHELL_CAP: 2e12,                     // max shells (x2 after each New Tide)
 
   /* ---- time of day (real phone clock) ---- */
   SUNRISE: 5, DAY: 8, SUNSET: 17, NIGHT: 20,
@@ -477,6 +493,35 @@ const KINDS = [
   {id:'aurora',  a:'paid', r:4, paid:1, en:'Aurora Otter', fr:'Loutre aurore', f:'#5fd6b4', f2:'#a58cff', b:'#e2fbf3', m:'#ffffff', p:'grad', glow:'#9ff0d8', bonus:0.3},
 ];
 const KIND = id => KINDS.find(k => k.id === id) || KINDS[0];
+/* decorations for the bay (Shop > Decor). Bought once, kept forever. ev = only sold during that holiday */
+const DECOR = [
+  {id:'plant',  e:'🪴', en:'Potted plant', fr:'Plante en pot', price:300, lv:1},
+  {id:'shells', e:'🐚', en:'Shell pile', fr:'Tas de coquillages', price:600, lv:1},
+  {id:'buoy',   e:'🛟', en:'Life ring', fr:'Bouée de sauvetage', price:1200, lv:2},
+  {id:'castle', e:'🏰', en:'Sand castle', fr:'Château de sable', price:2500, lv:3},
+  {id:'umbr',   e:'⛱️', en:'Beach umbrella', fr:'Parasol', price:5000, lv:4},
+  {id:'coral',  e:'🪸', en:'Coral', fr:'Corail', price:9000, lv:5},
+  {id:'crab',   e:'🦀', en:'Crab friend', fr:'Ami crabe', price:15000, lv:6},
+  {id:'sunfl',  e:'🌻', en:'Sunflowers', fr:'Tournesols', price:25000, lv:7},
+  {id:'boat',   e:'⛵', en:'Little sailboat', fr:'Petit voilier', price:45000, lv:8},
+  {id:'lamp',   e:'🏮', en:'Paper lantern', fr:'Lanterne en papier', price:80000, lv:9},
+  {id:'turtle', e:'🐢', en:'Turtle buddy', fr:'Amie tortue', price:150000, lv:10},
+  {id:'anchor', e:'⚓', en:'Old anchor', fr:'Vieille ancre', price:300000, lv:12},
+  {id:'statue', e:'🗿', en:'Stone statue', fr:'Statue de pierre', price:600000, lv:14},
+  {id:'chime',  e:'🎐', en:'Wind chime', fr:'Carillon', price:1200000, lv:16},
+  {id:'flamingo', e:'🦩', en:'Flamingo float', fr:'Bouée flamant', price:2500000, lv:18},
+  {id:'gem',    e:'💎', en:'Big crystal', fr:'Gros cristal', price:40, cur:'p', lv:1},
+  {id:'whale',  e:'🐋', en:'Whale float', fr:'Bouée baleine', price:60, cur:'p', lv:1},
+  {id:'isle',   e:'🏝️', en:'Tiny island', fr:'Petite île', price:80, cur:'p', lv:1},
+  {id:'pumpkin', e:'🎃', en:'Jack-o’-lantern', fr:'Citrouille', price:2000, lv:1, ev:'halloween'},
+  {id:'snowman', e:'⛄', en:'Snowman', fr:'Bonhomme de neige', price:2000, lv:1, ev:'christmas'},
+  {id:'egg',    e:'🥚', en:'Painted egg', fr:'Œuf peint', price:2000, lv:1, ev:'easter'},
+  {id:'heart',  e:'💝', en:'Heart box', fr:'Boîte en cœur', price:2000, lv:1, ev:'valentine'},
+];
+const DECOR_BY = {}; DECOR.forEach(D => DECOR_BY[D.id] = D);
+const DECOR_BONUS = 0.02;   // +2% shells in that area for each decoration placed
+const DECOR_BASE_CAP = 4;   // decor spots per area (+1 per Little dock level)
+const MAST_LV = 10;         // get an otter of a kind to this level to master that kind in the book
 const BOOK_PAGES = [
   {id:'bay'}, {id:'cove'}, {id:'beach'}, {id:'pools'}, {id:'den'},
   {id:'special', e:'✨', en:'Special', fr:'Spéciales', kinds:['pumpkin','jingle','bunny','sweetie','moon','aurora']},
@@ -620,12 +665,12 @@ function newState(){
   return {
     v:1, created:t, lastSeen:t, lang:(navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en',
     snd:true, waves:true, easy:false, fsz:1, theme:'normal',
-    s:CONFIG.START_SHELLS, p:CONFIG.START_PEARLS, xp:0, lv:1, tide:0,
+    s:CONFIG.START_SHELLS, p:CONFIG.START_PEARLS, xp:0, lv:1, tide:0, glass:0, run:0, tideAch:{},
     cur:'bay', open:['bay'], ar:{bay:newArea()},
     otters:[], nextId:1, avatar:null,
     inv:{clam:CONFIG.START_CLAMS, fish:0, urchin:0}, shells:{scallop:1, conch:0, dollar:0, cowrie:0, spiral:0},
     toys:{ball:1}, outfits:{}, invites:{},
-    book:{}, pagesDone:{},
+    book:{}, pagesDone:{}, mast:{}, pagesMast:{}, decor:{owned:{}, placed:{}}, vib:true,
     daily:{streak:0, last:null}, giftAt:t, gullAt:t + 100000, washAt:t + 8000,
     ad2x:0, freeUp:false, freeUpAt:0, rareDay:null,
     visitor:null, visitorAt:t + 5 * 60000, dailyVisit:null, pupAt:t + CONFIG.PUP_CHECK_MIN * 60000,
@@ -646,13 +691,22 @@ function load(){
 }
 /* fills in anything missing from an older save */
 function fixState(o){
+  const oldTide = o.glass === undefined && (o.tide || 0) > 0;
   const d = newState();
   for(const k in d) if(o[k] === undefined) o[k] = d[k];
   for(const k in d.stats) if(o.stats[k] === undefined) o.stats[k] = 0;
   for(const k in d.inv) if(o.inv[k] === undefined) o.inv[k] = 0;
   for(const k in d.shells) if(o.shells[k] === undefined) o.shells[k] = 0;
+  if(oldTide) o.glass = Math.ceil(o.tide * 25 / 3);   // old New Tide gave +25% each -> same bonus in Sea Glass
   o.open.forEach(id => { if(!o.ar[id]) o.ar[id] = newArea(); });
   o.otters.forEach(ot => { if(!ot.m) ot.m = {food:80, fun:80, nrg:80}; if(!ot.o) ot.o = {}; });
+  if(!o.decor || typeof o.decor !== 'object') o.decor = {owned:{}, placed:{}};
+  if(!o.decor.owned) o.decor.owned = {};
+  if(!o.decor.placed) o.decor.placed = {};
+  for(const a in o.decor.placed){ o.decor.placed[a] = (Array.isArray(o.decor.placed[a]) ? o.decor.placed[a] : []).filter(q => q && DECOR_BY[q.id]); }
+  if(!o.mast) o.mast = {};
+  if(!o.pagesMast) o.pagesMast = {};
+  o.otters.forEach(ot => { if(ot.lv >= MAST_LV) o.mast[ot.k] = 1; });   // older saves: count otters already at level 10
   return o;
 }
 function saveNow(){
@@ -707,12 +761,12 @@ const moodAvg = d => (d.m.food + d.m.fun + d.m.nrg) / 3;
 function hearts(d){ let h = 0; CONFIG.HEARTS.forEach((v, i) => { if(d.f >= v) h = i; }); return h; }
 function heartProg(d){ const h = hearts(d); if(h >= 10) return 1; const a = CONFIG.HEARTS[h], b = CONFIG.HEARTS[h + 1]; return (d.f - a) / (b - a); }
 function areaCap(a){ return CONFIG.AREA_CAP + S.ar[a].items.kelp * CONFIG.KELP_CAP; }
-function areaBonus(a){ const it = S.ar[a].items; let b = 1; ITEM_IDS.forEach(k => b += ITEMS[k].bonus * it[k]); return b; }
+function areaBonus(a){ const it = S.ar[a].items; let b = 1; ITEM_IDS.forEach(k => b += ITEMS[k].bonus * it[k]); b += DECOR_BONUS * decorHere(a).length; return b; }
 function bestie(d){ const f = d.bf && otterById(d.bf); return f && f.bf === d.id ? f : null; }
 function holdingHands(d){ const f = bestie(d); return !!(f && f.a === d.a && d.nap && f.nap); }
 function globalMult(t){
   t = t || now();
-  let m = 1 + CONFIG.TIDE_BONUS * S.tide;
+  let m = glassMul() * bookMul();
   if(S.ad2x > t) m *= 2;
   if(S.rainbowUntil > t) m *= 1 + CONFIG.RAINBOW_BONUS;
   return m;
@@ -736,11 +790,20 @@ function otterRate(d, t){
 function incomePerSec(t){ t = t || now(); const g = globalMult(t); return S.otters.reduce((s, d) => s + otterRate(d, t), 0) * g; }
 function areaIncome(a){ const g = globalMult(); return ottersIn(a).reduce((s, d) => s + otterRate(d), 0) * g; }
 const incomeFloor = () => Math.max(1, incomePerSec());
-function addS(n){ S.s += n; if(n > 0) S.stats.shells += n; }
+function addS(n){
+  if(n > 0){
+    const add = Math.min(n, Math.max(0, shellMax() - S.s));
+    S.s += add; S.stats.shells += add; S.run = (S.run || 0) + add;
+    if(add < n) capNotice();
+  } else S.s += n;
+}
+let _capT = 0;
+function capNotice(){ const t = Date.now(); if(t - _capT < 60000) return; _capT = t; try{ toast('💰 ' + tr('Max shells reached! Tap your shells to see what to do.'), 'gold'); }catch(e){} }
 function canPay(cur, n){ return cur === 'p' ? S.p >= n : S.s >= n; }
 function pay(cur, n){
   if(!canPay(cur, n)){ toast(cur === 'p' ? tr('Not enough pearls') : tr('Not enough shells'), 'err'); sfx('err'); return false; }
   if(cur === 'p') S.p -= n; else S.s -= n;
+  buzz(20);
   return true;
 }
 const xpNeed = lv => Math.round(CONFIG.XP_BASE * Math.pow(lv, CONFIG.XP_POW));
@@ -762,14 +825,46 @@ function levelUnlocks(lv){
   return out.length ? tr('New:') + ' ' + out.join(', ') : '';
 }
 /* how many otters you have invited with shells in an area (price goes up) */
-function inviteCost(a){ return Math.round(CONFIG.INVITE_BASE * Math.pow(CONFIG.INVITE_GROWTH, S.invites[a] || 0) * Math.pow(4, tierOf(a))); }
-function lvCost(d){ return Math.round(CONFIG.LV_COST * CONFIG.RARITY_MULT[d.r] * Math.pow(CONFIG.LV_GROWTH, d.lv - 1) * Math.pow(CONFIG.AREA_TIER_MULT, tierOf(d.a))); }
-function itemCost(a, k){ return Math.round(ITEMS[k].base * Math.pow(ITEM_GROWTH, S.ar[a].items[k]) * Math.pow(4, tierOf(a))); }
-function areaCost(id){ return CONFIG.AREA_COST[tierOf(id) - 1] || 1e13; }
+function inviteCost(a){ return Math.round(CONFIG.INVITE_BASE * Math.pow(CONFIG.INVITE_GROWTH, S.invites[a] || 0) * Math.pow(4, tierOf(a)) * tideMul()); }
+function lvCost(d){ return Math.round(CONFIG.LV_COST * CONFIG.RARITY_MULT[d.r] * Math.pow(CONFIG.LV_GROWTH, d.lv - 1) * Math.pow(CONFIG.AREA_TIER_MULT, tierOf(d.a)) * tideMul()); }
+function itemCost(a, k){ return Math.round(ITEMS[k].base * Math.pow(ITEM_GROWTH, S.ar[a].items[k]) * Math.pow(4, tierOf(a)) * tideMul()); }
+function areaCost(id){ return (CONFIG.AREA_COST[tierOf(id) - 1] || 1e13) * tideMul(); }
 function areaLevel(id){ return CONFIG.AREA_LEVEL[tierOf(id) - 1] || 99; }
 function topTier(){ return Math.max(...S.open.map(tierOf)); }
-function foodPrice(k){ return Math.round(FOODS[k].price * Math.pow(3, topTier())); }
-function toyPrice(k){ return TOYS[k].price; }
+function foodPrice(k){ return Math.round(FOODS[k].price * Math.pow(3, topTier()) * tideMul()); }
+function toyPrice(k){ return TOYS[k].price * tideMul(); }
+
+/* ---------- New Tide = Rebirth (same rules as Fishies) ---------- */
+const GLASS = '💠';
+const tideMul = () => Math.pow(2, (S && S.tide) || 0);       // every New Tide doubles all shell prices
+function glassMul(){ return 1 + CONFIG.GLASS_BONUS * ((S && S.glass) || 0); }
+function glassNeed(){ return CONFIG.TIDE_BASE * Math.pow(CONFIG.TIDE_GROW, (S && S.tide) || 0); }
+function glassGain(){ return Math.floor(10 * Math.pow(Math.max(0, S.run || 0) / glassNeed(), 0.4)); }
+function shellMax(){ return CONFIG.SHELL_CAP * tideMul(); }
+const TIDE_GOALS = [
+  {n:1,  p:10,  en:'Born Again', fr:'Nouvelle vie'},
+  {n:3,  p:25,  en:'Third Wave', fr:'Troisième vague'},
+  {n:10, p:60,  en:'Endless Tide', fr:'Marée sans fin'},
+  {n:25, p:150, en:'Ocean Forever', fr:'Océan pour toujours'},
+];
+function tideGoals(){
+  S.tideAch = S.tideAch || {};
+  TIDE_GOALS.forEach(g => {
+    if(S.tide >= g.n && !S.tideAch[g.n]){
+      S.tideAch[g.n] = 1; S.p += g.p;
+      queueModal(() => showReward('🏅', L(g), tr('New Tide ×{n}', {n:g.n}) + '<br>+' + g.p + ' ' + PEARL));
+    }
+  });
+}
+function showMaxShells(){
+  openModal('💰 ' + tr('Max shells!'), '<div class="reward"><div class="big">🐚</div>' +
+    '<p>' + tr('Your shells are full at {m}. Shells stop adding up until you spend some.', {m:'<b>' + fmt(shellMax()) + '</b>'}) + '</p>' +
+    '<p style="margin-top:8px">' + tr('Start a New Tide to raise your max to {m} and get Sea Glass!', {m:'<b>' + fmt(shellMax() * 2) + '</b>'}) + '</p>' +
+    '<button class="btn wide sea" id="mxTide" style="margin-top:12px">🌊 ' + tr('Go to New Tide') + '</button>' +
+    '<button class="btn wide ghost" id="mxShop" style="margin-top:8px">🛒 ' + tr('Spend it in the Shop') + '</button></div>');
+  $('mxTide').onclick = () => { sfx('tap'); closeModal(); moreTab = 'tide'; showView('More'); };
+  $('mxShop').onclick = () => { sfx('tap'); closeModal(); showView('Shop'); };
+}
 
 /* ---------- making otters ---------- */
 function newName(){
@@ -805,6 +900,8 @@ function addToBook(d){
   const first = !S.book[d.k];
   S.book[d.k] = (S.book[d.k] || 0) + 1;
   if(first){
+    _bkT = 0;
+    try{ toast('📖 ' + tr('New in your book: {k}! +1% shells forever', {k:L(KIND(d.k))}), 'gold'); }catch(e){}
     // finished a book page?
     BOOK_PAGES.forEach(pg => {
       if(S.pagesDone[pg.id]) return;
@@ -813,6 +910,27 @@ function addToBook(d){
     });
   }
   return first;
+}
+/* ---------- book bonus (same rules as the Fishies Collection) ---------- */
+const isMast = k => !!(S && S.mast && S.mast[k]);
+let _bkT = 0, _bkV = 0;
+function bookBonus(){
+  if(!S) return 0;
+  const t = Date.now(); if(t - _bkT < 1000) return _bkV; _bkT = t;
+  let b = 0;
+  KINDS.forEach(K => { if(S.book[K.id]) b += 1; if(isMast(K.id)) b += 2; });
+  BOOK_PAGES.forEach(pg => { const ks = pageKinds(pg); if(ks.every(k => S.book[k])) b += 10; if(ks.every(k => isMast(k))) b += 25; });
+  return _bkV = b;
+}
+const bookMul = () => 1 + bookBonus() / 100;
+function checkMast(d){
+  if(!d || d.lv < MAST_LV || isMast(d.k)) return;
+  S.mast[d.k] = 1; _bkT = 0;
+  toast('⭐ ' + tr('Mastered: {k}! +2% shells forever', {k:L(KIND(d.k))}), 'gold');
+  BOOK_PAGES.forEach(pg => {
+    if(S.pagesMast[pg.id]) return;
+    if(pageKinds(pg).every(k => isMast(k))){ S.pagesMast[pg.id] = 1; S.p += 50; queueModal(() => showReward('⭐', tr('Page mastered!'), pageName(pg) + '<br>+25% 🐚 · +50 ' + PEARL)); }
+  });
 }
 function pageKinds(pg){ return pg.kinds || KINDS.filter(k => k.a === pg.id).map(k => k.id); }
 function pageName(pg){ const A = AREA(pg.id); return A ? A.e + ' ' + L(A) : pg.e + ' ' + L(pg); }
@@ -1065,6 +1183,7 @@ function noiseBuf(sec, brown){
   return b;
 }
 function sfx(k){
+  if(k === 'coin' || k === 'pearl' || k === 'win' || k === 'combo') buzz(k === 'win' ? 40 : 15);
   if(!soundOn() || !S.snd || !audio()) return;
   const A = AC, t = A.currentTime;
   switch(k){
@@ -1145,11 +1264,13 @@ function renderBg(){
   s += '<path d="M0 31 Q20 27 40 30 T80 29 T100 30 L100 35 L0 35 Z" fill="'+land+'"/>';
   s += '<rect y="33.5" width="100" height="66.5" fill="url(#gSea)"/>';
   s += '<path d="M0 34 Q5 33 10 34 T20 34 T30 34 T40 34 T50 34 T60 34 T70 34 T80 34 T90 34 T100 34" stroke="#ffffffaa" stroke-width=".6" fill="none"/>';
-  for(let i=0;i<6;i++){ const y = 42 + i * 10, o = 0.18 - i * 0.015; s += '<path d="M'+(-10 + (i % 2) * 8)+' '+y+' q5 -1.2 10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0" stroke="#fff" stroke-opacity="'+o+'" stroke-width=".5" fill="none"><animateTransform attributeName="transform" type="translate" from="0 0" to="10 0" dur="'+(5 + i)+'s" repeatCount="indefinite"/></path>'; }
+  let wv = '';
+  for(let i=0;i<6;i++){ const y = 42 + i * 10, o = 0.18 - i * 0.015; wv += '<path d="M'+(-10 + (i % 2) * 8)+' '+y+' q5 -1.2 10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0 t10 0" stroke="#fff" stroke-opacity="'+o+'" stroke-width=".5" fill="none"/>'; }
+  if($('waveL').dataset.k !== wv){ $('waveL').dataset.k = wv; $('waveL').innerHTML = '<svg viewBox="-10 0 120 100" preserveAspectRatio="none">' + wv + '</svg>'; }
   const bg = $('sceneBg'); bg.setAttribute('viewBox', '0 0 100 100'); bg.setAttribute('preserveAspectRatio', 'none'); bg.innerHTML = s;
   // tint over everything (time of day)
   const tint = $('nightTint');
-  const tints = {sunrise:['linear-gradient(#ffb38a,#ffe0b0)', 0.16], day:['none', 0], sunset:['linear-gradient(#ff7a6a,#ffb36a)', 0.22], night:['linear-gradient(#141a55,#1d2a66)', moon ? 0.25 : 0.42]};
+  const tints = {sunrise:['linear-gradient(#ffb38a,#ffe0b0)', 0.16], day:['none', 0], sunset:['linear-gradient(#ff7a6a,#ffb36a)', 0.22], night:['linear-gradient(#141a55,#1d2a66)', moon ? 0.2 : 0.34]};
   const [bgc, op] = tints[ph]; tint.style.background = bgc; tint.style.opacity = op;
   renderProps();
 }
@@ -1214,7 +1335,7 @@ function renderWeather(){
   const k = S.weather.k + S.cur;
   if(k === wxKey) return; wxKey = k;
   let h = '';
-  if(S.weather.k === 'rain') for(let i=0;i<46;i++) h += '<i class="drop" style="left:'+rnd(0, 100)+'%;animation-duration:'+rnd(0.6, 1.1)+'s;animation-delay:'+rnd(-1, 0)+'s"></i>';
+  if(S.weather.k === 'rain') for(let i=0;i<24;i++) h += '<i class="drop" style="left:'+rnd(0, 100)+'%;animation-duration:'+rnd(0.6, 1.1)+'s;animation-delay:'+rnd(-1, 0)+'s"></i>';
   $('weather').innerHTML = h;
   wavesStart();
 }
@@ -1237,7 +1358,7 @@ function renderOtters(){
     drawActor(a, d);
   });
   for(const id in actors) if(!ids[id]){ actors[id].el.remove(); delete actors[id]; }
-  renderVisitor();
+  renderVisitor(); renderDecor();
 }
 function ridingPup(d){ if(!d.pup || !d.par) return false; const p = otterById(d.par); return p && p.a === d.a && !p.pup; }
 function pupOf(d){ return S.otters.find(o => o.pup && o.par === d.id && o.a === d.a); }
@@ -1259,22 +1380,28 @@ function drawActor(a, d){
   if(a.mode === 'juggle') h += '<div class="jug"><i>' + shellSVG(d.fav) + '</i><i>' + shellSVG('scallop') + '</i><i>' + shellSVG('spiral') + '</i></div>';
   h += '</div></div>';
   if(d.nap) h += pose === 'holdU' ? '<div class="hand">💞</div>' : pose === 'nap' ? '<div class="zz">z</div>' : '';
-  a.el.innerHTML = h;
-  a.el.style.filter = K.glow && (isNight() || S.theme === 'moon') ? 'drop-shadow(0 0 8px ' + K.glow + ')' : '';
+  a.el.innerHTML = h; a.h = 0; a.fl = null; a.jg = null;
+  { const sv = a.el.querySelector('.bob > svg'); if(sv) sv.style.filter = K.glow && (isNight() || S.theme === 'moon') ? 'drop-shadow(0 0 8px ' + K.glow + ')' : ''; }
   a.el.style.setProperty('--sc', d.pup ? 0.6 : 1);
   a.el.style.width = d.pup ? 'calc(var(--os) * .6)' : '';
   a.el.style.height = d.pup ? 'calc(var(--os) * .4)' : '';
   a.el.style.margin = d.pup ? 'calc(var(--os) * -.3) 0 0 calc(var(--os) * -.3)' : '';
   a.cls = '';
 }
+let scW = 0, scH = 0;
+function sceneSize(){ const sc = sceneEl(); scW = sc.clientWidth || scW || 360; scH = sc.clientHeight || scH || 600; }
+window.addEventListener('resize', () => { scW = 0; });
 function placeActor(a){
-  a.el.style.left = a.x + '%'; a.el.style.top = a.y + '%';
-  a.el.style.zIndex = Math.round(a.y * 10) + (a.back ? -5 : 0);
+  if(!scW) sceneSize();
+  const px = Math.round(a.x * scW) / 100, py = Math.round(a.y * scH) / 100;
+  if(a.px !== px || a.py !== py){ a.px = px; a.py = py; a.el.style.transform = 'translate3d(' + px + 'px,' + py + 'px,0)'; }
+  const z = Math.round(a.y * 10) + (a.back ? -5 : 0);
+  if(a.z !== z){ a.z = z; a.el.style.zIndex = z; }
 }
 function setCls(a, cls){ if(a.cls !== cls){ a.el.classList.remove('swim', 'float', 'nap', 'juggle', 'dive'); a.el.classList.add(cls); a.cls = cls; } }
 function stepActors(dt){
   const t = now(), here = ottersIn(S.cur);
-  const sceneH = sceneEl().clientHeight || 600, otH = (a) => a.el.offsetHeight || 60;
+  if(!scW) sceneSize(); const sceneH = scH, otH = (a) => a.h || (a.h = a.el.offsetHeight || 60);
   here.forEach(d => {
     const a = actors[d.id]; if(!a) return;
     if(d.nap){
@@ -1296,7 +1423,7 @@ function stepActors(dt){
       if(a.mode === 'juggle'){
         if(t > a.jug.until) endJuggle(a, d);
         else if(t > a.jug.next){ a.jug.glow = t + CONFIG.JUGGLE_GLOW_MS; a.jug.next = t + rnd(1100, 2100); }
-        const j = a.el.querySelector('.jug'); if(j) j.classList.toggle('glow', t < a.jug.glow);
+        const gl = t < a.jug.glow; if(a.jg !== gl){ a.jg = gl; const j = a.el.querySelector('.jug'); if(j) j.classList.toggle('glow', gl); }
       } else if(a.mode === 'dive'){
         if(a.modeT <= 0) endDive(a, d);
       } else {
@@ -1320,7 +1447,7 @@ function stepActors(dt){
     const cls = a.mode === 'nap' ? 'nap' : a.mode;
     setCls(a, cls);
     drawActor(a, d);
-    a.el.firstChild && (a.el.firstChild.style.transform = a.flip && a.mode !== 'nap' ? 'scaleX(-1)' : '');
+    { const fl = a.flip && a.mode !== 'nap'; if(a.fl !== fl && a.el.firstChild){ a.fl = fl; a.el.firstChild.style.transform = fl ? 'scaleX(-1)' : ''; } }
     placeActor(a);
   });
   if(ringFor && actors[ringFor]) placeRing();
@@ -1555,7 +1682,7 @@ function launchGull(){
   const g = $('gull'); g.innerHTML = gullSVG(); g.style.display = 'block';
   const y = rnd(12, 30), dir = Math.random() < 0.5 ? 1 : -1;
   gullRun = {x:dir > 0 ? -12 : 112, y, dir, t:0};
-  g.style.transform = dir < 0 ? 'scaleX(-1)' : '';
+  g.style.transform = 'translate3d(-200px,0,0)';
   g.onclick = () => {
     if(!gullRun) return;
     const amt = Math.max(50, incomeFloor() * CONFIG.GULL_REWARD_S);
@@ -1571,8 +1698,8 @@ function stepGull(dt){
   if(!gullRun) return;
   const g = $('gull'); gullRun.t += dt;
   gullRun.x += gullRun.dir * 16 * dt;
-  g.style.left = 'calc(' + gullRun.x + '% - 37px)';
-  g.style.top = 'calc(' + (gullRun.y + Math.sin(gullRun.t * 3) * 2) + '% - 25px)';
+  if(!scW) sceneSize();
+  g.style.transform = 'translate3d(' + (gullRun.x * scW / 100 - 37) + 'px,' + ((gullRun.y + Math.sin(gullRun.t * 3) * 2) * scH / 100 - 25) + 'px,0)' + (gullRun.dir < 0 ? ' scaleX(-1)' : '');
   if(gullRun.x > 115 || gullRun.x < -15){ g.style.display = 'none'; gullRun = null; }
 }
 function renderVisitor(){
@@ -1581,7 +1708,7 @@ function renderVisitor(){
   if(!v || v.a !== S.cur){ if(el) el.remove(); return; }
   if(!el){
     el = document.createElement('div'); el.className = 'ot float'; el.id = 'visitorEl';
-    el.style.left = '84%'; el.style.top = '70%'; el.style.zIndex = 800;
+    el.style.left = '84%'; el.style.top = '70%'; el.style.zIndex = 800; el.style.position = 'absolute';
     el.addEventListener('pointerdown', e => e.stopPropagation());
     el.addEventListener('click', e => { e.stopPropagation(); openVisitor(); });
     $('otters').appendChild(el);
@@ -1666,7 +1793,82 @@ let shownS = 0;
 function tickShellDisplay(){
   const diff = S.s - shownS;
   shownS = Math.abs(diff) < 1 ? S.s : shownS + diff * 0.25;
-  $('vShell').textContent = fmt(shownS);
+  const tx = fmt(shownS); if(tickShellDisplay.t !== tx){ tickShellDisplay.t = tx; $('vShell').textContent = tx; }
+}
+
+/* ---------- decorations in the bay ---------- */
+function decorHere(a){ if(!S || !S.decor) return []; const P = S.decor.placed; if(!Array.isArray(P[a])) P[a] = []; return P[a]; }
+function decorCap(a){ return DECOR_BASE_CAP + ((S.ar[a] && S.ar[a].items.dock) || 0); }
+let decorKey = '';
+function renderDecor(){
+  let box = $('decor');
+  if(!box){ box = document.createElement('div'); box.id = 'decor'; $('otters').prepend(box); decorKey = ''; }
+  const pl = decorHere(S.cur), key = S.cur + JSON.stringify(pl);
+  if(key === decorKey) return; decorKey = key;
+  box.innerHTML = pl.map((q, i) => { const D = DECOR_BY[q.id]; return D ? '<div class="dcr" data-i="' + i + '" style="left:' + q.x + '%;top:' + q.y + '%;z-index:' + Math.round(q.y * 10) + '">' + D.e + '</div>' : ''; }).join('');
+  box.querySelectorAll('.dcr').forEach(bindDecor);
+}
+function bindDecor(el){
+  el.addEventListener('pointerdown', e => {
+    e.stopPropagation(); try{ closeRing(); }catch(_){}
+    const q = decorHere(S.cur)[+el.dataset.i]; if(!q) return;
+    const r = sceneEl().getBoundingClientRect(), sx = e.clientX, sy = e.clientY; let moved = false;
+    try{ el.setPointerCapture(e.pointerId); }catch(_){}
+    const mv = ev => {
+      if(!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;
+      moved = true; el.classList.add('drag');
+      q.x = clamp((ev.clientX - r.left) / r.width * 100, 6, 94); q.y = clamp((ev.clientY - r.top) / r.height * 100, 36, 94);
+      el.style.left = q.x + '%'; el.style.top = q.y + '%'; el.style.zIndex = Math.round(q.y * 10);
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+      el.classList.remove('drag');
+      if(moved){ q.x = Math.round(q.x * 10) / 10; q.y = Math.round(q.y * 10) / 10; decorKey = S.cur + JSON.stringify(decorHere(S.cur)); saveNow(); }
+      else { sfx('pop'); const D = DECOR_BY[q.id]; if(D) toast(D.e + ' ' + L(D) + ' · ' + tr('drag to move')); }
+    };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+}
+function decorShopHtml(){
+  const a = S.cur, pl = decorHere(a), cap = decorCap(a);
+  let h = '<p class="muted">' + tr('Buy once, keep forever. Tap one you own to place it in {a}, tap again to put it away. Drag it in the bay to move it. Each one placed: +2% shells in that area.', {a:AREA(a).e + ' ' + L(AREA(a))}) + '</p>';
+  h += '<p class="tag" style="display:block;padding:8px;background:var(--sand)">🏡 ' + tr('Placed here') + ': ' + pl.length + '/' + cap + ' · ' + tr('Build the little dock for more spots.') + '</p><div class="grid">';
+  DECOR.forEach(D => {
+    const own = !!S.decor.owned[D.id], here = pl.some(q => q.id === D.id);
+    const evOff = D.ev && D.ev !== S.ev.id && !own, lvl = !own && S.lv < D.lv;
+    const price = D.cur === 'p' ? D.price + ' ' + PEARL : fmt(D.price) + ' 🐚';
+    const st = evOff ? EVENTS[D.ev].e + ' ' + tr('Comes back at {e}', {e:L(EVENTS[D.ev])}) : lvl ? '🔒 ' + tr('Lv') + ' ' + D.lv : own ? (here ? '✔ ' + tr('In the bay') : tr('Tap to place')) : price;
+    h += '<div class="tile' + (here ? ' placed' : '') + (evOff || lvl ? ' lock' : '') + '" data-dc="' + D.id + '"><div class="big">' + D.e + '</div>' + L(D) + (D.ev ? ' ' + EVENTS[D.ev].e : '') + '<div class="sub">' + st + '</div></div>';
+  });
+  return h + '</div>';
+}
+function decorTap(id){
+  const D = DECOR_BY[id], a = S.cur; if(!D) return;
+  if(!S.decor.owned[id]){
+    if(D.ev && D.ev !== S.ev.id){ toast(D.e + ' ' + tr('Comes back at {e}', {e:L(EVENTS[D.ev])}), 'err'); sfx('err'); return; }
+    if(S.lv < D.lv){ toast(tr('Unlocks at level {n}', {n:D.lv}), 'err'); sfx('err'); return; }
+    if(!pay(D.cur || 's', D.price)) return;
+    S.decor.owned[id] = 1; sfx('coin'); addXP(2);
+    toast(D.e + ' ' + tr('{d} bought! Tap it again to place it.', {d:L(D)}), 'gold');
+  } else {
+    const pl = decorHere(a), i = pl.findIndex(q => q.id === id);
+    if(i >= 0){ pl.splice(i, 1); sfx('tap'); toast(D.e + ' ' + tr('Put away')); }
+    else {
+      if(pl.length >= decorCap(a)){ toast(tr('No more room here. Build the little dock for more decor spots.'), 'err'); sfx('err'); return; }
+      pl.push({id, x:Math.round(rnd(12, 88)), y:Math.round(rnd(40, 86))});
+      sfx('pop'); buzz(15); toast(D.e + ' ' + tr('Placed! Drag it in the bay to move it.'));
+    }
+  }
+  decorKey = ''; saveNow(); renderShop();
+}
+
+/* ---------- vibration (on/off in Settings) ---------- */
+let _bzT = 0;
+function buzz(ms){
+  if(!S || S.vib === false) return;
+  const t = Date.now(); if(t - _bzT < 90) return; _bzT = t;
+  try{ const H = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Haptics; if(H && H.impact){ H.impact({style:(ms || 15) > 30 ? 'MEDIUM' : 'LIGHT'}); return; } }catch(e){}
+  try{ if(navigator.vibrate) navigator.vibrate(ms || 15); }catch(e){}
 }
 
 /* ---------- toast + modal ---------- */
@@ -1711,8 +1913,8 @@ function heartsRow(d){ const h = hearts(d); let s = ''; for(let i=1;i<=10;i++) s
 
 /* ---------- bay screen ---------- */
 function renderBay(){
-  renderBg(); renderOtters(); renderAreaName(); renderSide(); renderGran(); renderX2();
-  Object.values(actors).forEach(a => placeActor(a));
+  renderBg(); renderOtters(); renderDecor(); renderAreaName(); renderSide(); renderGran(); renderX2();
+  scW = 0; Object.values(actors).forEach(a => { a.px = null; placeActor(a); });
 }
 function renderAreaName(){
   const A = AREA(S.cur), n = ottersIn(S.cur).length;
@@ -1880,7 +2082,7 @@ function openOtter(id){
     '<button class="btn lav sm" id="oDress">🎀 ' + tr('Dress up') + '</button><button class="btn ghost sm" id="oMove">🧭 ' + tr('Move') + '</button><button class="btn ghost sm" id="oName">✏️ ' + tr('Rename') + '</button>' +
     '<button class="btn ghost sm" id="oAv">🖼️ ' + tr('Profile') + '</button><button class="btn ghost sm" id="oBye">👋 ' + tr('Say goodbye') + '</button></div>';
   openModal(esc(d.n) + (d.pup ? ' 🍼' : ''), h);
-  if($('oLv')) $('oLv').onclick = () => { if(pay('s', lvCost(d))){ d.lv++; sfx('level'); addXP(3); squeak(1.3); saveNow(); openOtter(id); } };
+  if($('oLv')) $('oLv').onclick = () => { if(pay('s', lvCost(d))){ d.lv++; checkMast(d); sfx('level'); addXP(3); squeak(1.3); saveNow(); openOtter(id); } };
   if($('oBf')) $('oBf').onclick = () => pickBestie(d);
   const careHere = fn => { closeModal(); if(d.a !== S.cur){ S.cur = d.a; clearWashes(); } showView('Bay'); setTimeout(fn, 250); };
   $('oFeed').onclick = () => careHere(() => openRing(d.id, 'feed'));
@@ -2030,7 +2232,7 @@ function oddsText(o){ return o.map((v, i) => v ? '<span style="color:' + RARITY[
 const ODDS = {shell:[70, 24, 5, 1, 0], pearl:[0, 60, 30, 9, 1], ad:[0, 70, 24, 5, 1]};
 const PEARL_INVITE = 25;
 function renderShop(){
-  const tabs = [['invite','💌',tr('Invite')], ['food','🦪',tr('Food')], ['toys','🧸',tr('Toys')], ['dress','🎀',tr('Dress up')], ['special','🌙',tr('Special')]];
+  const tabs = [['invite','💌',tr('Invite')], ['food','🦪',tr('Food')], ['toys','🧸',tr('Toys')], ['dress','🎀',tr('Dress up')], ['decor','🏡',tr('Decor')], ['special','🌙',tr('Special')]];
   let h = '<h2>🛒 ' + tr('Shop') + '</h2><div class="tabs">' + tabs.map(([k, e, n]) => '<button data-t="' + k + '" class="' + (shopTab === k ? 'on' : '') + '">' + e + ' ' + n + '</button>').join('') + '</div>';
   const a = S.cur, room = ottersIn(a).length < areaCap(a), today = dayNum(now());
   if(shopTab === 'invite'){
@@ -2052,11 +2254,11 @@ function renderShop(){
     });
   }
   if(shopTab === 'toys'){
-    h += '<p class="muted">' + tr('Toys are yours forever. Otters love to play!') + '</p>';
+    h += '<p class="muted">' + tr('Toys stay until your next New Tide. Otters love to play!') + '</p>';
     TOY_IDS.forEach(k => {
       const T = TOYS[k];
       h += '<div class="card"><div class="art">' + T.e + '</div><div class="info"><div class="nm">' + L(T) + '</div><div class="sub">+' + CONFIG.TOY_FUN + ' 🎈 · ♥</div></div>' +
-        (S.toys[k] ? '<span class="tag" style="background:var(--mint)">✔ ' + tr('Owned') + '</span>' : '<button class="btn gold sm" data-toy="' + k + '">' + fmt(T.price) + ' 🐚</button>') + '</div>';
+        (S.toys[k] ? '<span class="tag" style="background:var(--mint)">✔ ' + tr('Owned') + '</span>' : '<button class="btn gold sm" data-toy="' + k + '">' + fmt(toyPrice(k)) + ' 🐚</button>') + '</div>';
     });
   }
   if(shopTab === 'dress'){
@@ -2064,27 +2266,30 @@ function renderShop(){
     OUTFIT_IDS.forEach(k => { const O = OUTFITS[k]; h += '<div class="tile' + (S.outfits[k] ? '' : '') + '" data-o="' + k + '"><div class="big">' + O.e + '</div>' + L(O) + '<br>' + (S.outfits[k] ? '✔' : O.price + ' ' + PEARL) + '</div>'; });
     h += '</div>';
   }
+  if(shopTab === 'decor') h += decorShopHtml();
   if(shopTab === 'special') h += paidShopHtml();
   $('iShop').innerHTML = h;
+  $('iShop').querySelectorAll('[data-dc]').forEach(b => b.onclick = () => decorTap(b.dataset.dc));
   $('iShop').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { sfx('tap'); shopTab = b.dataset.t; renderShop(); });
   if($('inS')) $('inS').onclick = () => { if(pay('s', inviteCost(a))){ S.invites[a] = (S.invites[a] || 0) + 1; inviteOtter(ODDS.shell); } };
-  if($('inP')) $('inP').onclick = () => { if(pay('p', PEARL_INVITE)) inviteOtter(ODDS.pearl); };
+  if($('inP')) $('inP').onclick = () => { if(pay('p', PEARL_INVITE)) inviteOtter(ODDS.pearl, true); };
   if($('inA')) $('inA').onclick = async () => { if(await rewardAd()){ S.rareDay = dayNum(now()); inviteOtter(ODDS.ad); } };
   $('iShop').querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
     const k = b.dataset.f, n = +b.dataset.n, c = foodPrice(k) * (n === 20 ? 17 : n);
     if(pay('s', c)){ S.inv[k] += n; sfx('coin'); saveNow(); renderShop(); toast('+' + n + ' ' + foodIcon(k)); tutEvent('buy'); }
   });
-  $('iShop').querySelectorAll('[data-toy]').forEach(b => b.onclick = () => { const k = b.dataset.toy; if(pay('s', TOYS[k].price)){ S.toys[k] = 1; sfx('win'); saveNow(); renderShop(); } });
+  $('iShop').querySelectorAll('[data-toy]').forEach(b => b.onclick = () => { const k = b.dataset.toy; if(pay('s', toyPrice(k))){ S.toys[k] = 1; sfx('win'); saveNow(); renderShop(); } });
   $('iShop').querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
     const k = b.dataset.o, O = OUTFITS[k]; if(S.outfits[k]){ toast(tr('Dress up from an otter’s card.')); return; }
     confirmBox(O.e + ' ' + L(O), tr('Buy for {p} pearls? Every otter can wear it.', {p:O.price}), tr('Buy'), () => { if(pay('p', O.price)){ S.outfits[k] = 1; sfx('pearl'); saveNow(); renderShop(); } });
   });
   if(shopTab === 'special') bindPaidShop();
 }
-function inviteOtter(odds){
+function inviteOtter(odds, gem){
   const K = rollKind(S.cur, odds, {allowEvent:true});
   const isNew = !S.book[K.id];
   const d = makeOtter({k:K.id, a:S.cur});
+  if(gem) d.gem = 1;
   S.stats.adopted++; qCount('adopt'); addXP(6);
   sfx('win'); squeak(1.2); saveNow(); refreshTop();
   if(curView === 'Shop') renderShop();
@@ -2124,7 +2329,7 @@ function renderMap(){
     h += '<button class="mArea' + (open ? '' : ' lock') + (here ? ' here' : '') + '" data-a="' + A.id + '" style="left:' + A.mx + '%;top:' + A.my + '%"><div class="blob" style="background:' + A.land + '">' + A.e + '</div><div class="lbl">' + L(A) + (open ? ' · 🦦' + ottersIn(A.id).length : ' 🔒') + '</div></button>';
   });
   h += '</div>';
-  h += '<p class="center muted">' + (S.tide ? '🌊 ' + tr('New Tide') + ' ×' + S.tide + ' · +' + Math.round(S.tide * CONFIG.TIDE_BONUS * 100) + '% 🐚' : '') + '</p>';
+  h += '<p class="center muted">' + (S.tide ? '🌊 ' + tr('New Tide') + ' ×' + S.tide + ' · ' + GLASS + ' ' + fmt(S.glass || 0) + ' · 🐚 ×' + glassMul().toFixed(2) : '') + '</p>';
   $('iMap').innerHTML = h;
   $('iMap').querySelectorAll('[data-a]').forEach(b => b.onclick = () => mapTap(b.dataset.a));
 }
@@ -2153,7 +2358,7 @@ function goArea(id){
 
 /* ---------- More ---------- */
 let moreTab = 'book', bookPage = 'bay';
-function tideReady(){ return S.open.length >= CONFIG.TIDE_AREAS; }
+function tideReady(){ return glassGain() >= CONFIG.TIDE_MIN; }
 function renderMore(){
   const tabs = [['book','📖',tr('Book')], ['settings','⚙️',tr('Settings')], ['tide','🌊',tr('New Tide')], ['stats','📊',tr('Stats')]];
   let h = '<div class="tabs">' + tabs.map(([k, e, n]) => '<button data-t="' + k + '" class="' + (moreTab === k ? 'on' : '') + '">' + e + ' ' + n + '</button>').join('') + '</div>';
@@ -2167,17 +2372,38 @@ function renderMore(){
   if(moreTab === 'settings') bindSettings();
   if(moreTab === 'tide' && $('tdGo')) $('tdGo').onclick = doTide;
 }
+function bookTile(id){
+  const K = KIND(id), got = S.book[id], ms = isMast(id);
+  const A = AREA(K.a);
+  let hint = K.night ? '🌙 ' + tr('night only') : K.ev ? EVENTS[K.ev].e + ' ' + L(EVENTS[K.ev]) : K.paid ? '🌙 ' + tr('Moonlight Bay pack') : '';
+  if(!hint && !got && A && bookPage === 'rare') hint = A.e + ' ' + L(A);
+  return '<div class="tile r' + K.r + (ms ? ' mast' : '') + '">' + (ms ? '<span class="star">⭐</span>' : '') + (got ? otterSVG({k:id, o:K.o || {}}, {noWater:true}) : shadowSVG()) +
+    '<div class="nm">' + (got ? L(K) : '???') + '</div><div class="sub" style="color:' + RARITY[K.r].c + '">' + L(RARITY[K.r]) + '</div>' +
+    (hint ? '<div class="sub">' + hint + '</div>' : '') + (ms ? '<div class="sub" style="color:#c98a00">⭐ ' + tr('Mastered') + '</div>' : got ? '<div class="sub muted">' + tr('Lv {n} to master', {n:MAST_LV}) + '</div>' : '') +
+    (got > 1 ? '<span class="lockic">×' + got + '</span>' : '') + '</div>';
+}
 function bookHtml(){
-  const total = KINDS.length, have = KINDS.filter(k => S.book[k.id]).length;
-  let h = '<h2>📖 ' + tr('Otter book') + ' <span class="muted">' + have + '/' + total + '</span></h2><div class="tabs">';
-  BOOK_PAGES.forEach(pg => { const ks = pageKinds(pg), n = ks.filter(k => S.book[k]).length; h += '<button data-b="' + pg.id + '" class="' + (bookPage === pg.id ? 'on' : '') + '">' + pageName(pg) + ' ' + n + '/' + ks.length + (S.pagesDone[pg.id] ? ' ✔' : '') + '</button>'; });
-  h += '</div><p class="muted">' + tr('Complete a page for 25 pearls!') + '</p><div class="grid">';
-  const pg = BOOK_PAGES.find(p => p.id === bookPage);
-  pageKinds(pg).forEach(id => {
-    const K = KIND(id), got = S.book[id];
-    let hint = K.night ? '🌙 ' + tr('night only') : K.ev ? EVENTS[K.ev].e + ' ' + L(EVENTS[K.ev]) : K.paid ? '🌙 ' + tr('Moonlight Bay pack') : '';
-    h += '<div class="tile r' + K.r + '">' + (got ? otterSVG({k:id, o:K.o || {}}, {noWater:true}) : shadowSVG()) + '<div class="nm">' + (got ? L(K) : '???') + '</div><div class="sub" style="color:' + RARITY[K.r].c + '">' + L(RARITY[K.r]) + '</div>' + (hint ? '<div class="sub">' + hint + '</div>' : '') + (got > 1 ? '<span class="lockic">×' + got + '</span>' : '') + '</div>';
-  });
+  const total = KINDS.length, have = KINDS.filter(k => S.book[k.id]).length, mst = KINDS.filter(k => isMast(k.id)).length;
+  let h = '<h2>📖 ' + tr('Otter book') + ' <span class="muted">' + have + '/' + total + '</span></h2>';
+  h += '<div class="card" style="display:block"><div class="nm">✨ ' + tr('Book bonus: +{b}% shells forever', {b:bookBonus()}) + '</div>' +
+    '<div class="sub">' + tr('New otter kind: +1%. Get one to level {n} to master it: +2%. Full page: +10% and 25 pearls. Fully mastered page: +25% and 50 pearls. Your book is never lost, even on a New Tide.', {n:MAST_LV}) + '</div>' +
+    '<div class="sub" style="margin-top:4px">📖 ' + have + '/' + total + ' ' + tr('found') + ' · ⭐ ' + mst + '/' + total + ' ' + tr('mastered') + '</div></div><div class="tabs">';
+  BOOK_PAGES.forEach(pg => { const ks = pageKinds(pg), n = ks.filter(k => S.book[k]).length; h += '<button data-b="' + pg.id + '" class="' + (bookPage === pg.id ? 'on' : '') + '">' + pageName(pg) + ' ' + n + '/' + ks.length + (S.pagesDone[pg.id] ? ' ✔' : '') + (S.pagesMast[pg.id] ? '⭐' : '') + '</button>'; });
+  const rares = KINDS.filter(K => K.r >= 1), rn = rares.filter(K => S.book[K.id]).length;
+  h += '<button data-b="rare" class="' + (bookPage === 'rare' ? 'on' : '') + '">💎 ' + tr('Rare ones') + ' ' + rn + '/' + rares.length + '</button></div>';
+  if(bookPage === 'rare'){
+    for(let r = RARITY.length - 1; r >= 1; r--){
+      const ks = KINDS.filter(K => K.r === r); if(!ks.length) continue;
+      h += '<div class="bkhd"><span class="tag" style="background:' + RARITY[r].c + ';color:#fff">' + L(RARITY[r]) + '</span><span class="muted">' + ks.filter(K => S.book[K.id]).length + '/' + ks.length + ' ' + tr('found') + '</span></div><div class="grid">';
+      ks.forEach(K => h += bookTile(K.id));
+      h += '</div>';
+    }
+    return h;
+  }
+  const pg = BOOK_PAGES.find(p => p.id === bookPage) || BOOK_PAGES[0], ks = pageKinds(pg);
+  const f = ks.filter(k => S.book[k]).length, m = ks.filter(k => isMast(k)).length;
+  h += '<p class="muted">📖 ' + f + '/' + ks.length + ' ' + tr('found') + (f === ks.length ? ' ✅ +10%' : '') + ' · ⭐ ' + m + '/' + ks.length + ' ' + tr('mastered') + (m === ks.length ? ' 🏆 +25%' : '') + '</p><div class="grid">';
+  ks.forEach(id => h += bookTile(id));
   return h + '</div>';
 }
 function bindBook(){ $('iMore').querySelectorAll('[data-b]').forEach(b => b.onclick = () => { sfx('tap'); bookPage = b.dataset.b; renderMore(); }); }
@@ -2189,6 +2415,7 @@ function settingsHtml(){
   h += sw('stMute', !S.mute, '🔊 ' + tr('All sound'));
   h += sw('stSnd', S.snd, '🦦 ' + tr('Squeaks & sounds'));
   h += sw('stWav', S.waves, '🌊 ' + tr('Ocean waves'));
+  h += sw('stVib', S.vib !== false, '📳 ' + tr('Vibration'));
   h += sw('stEasy', S.easy, '📖 ' + tr('Easy-read font'));
   h += '<div class="card"><div class="info"><div class="nm">🔠 ' + tr('Text size') + '</div></div><div class="seg" style="width:180px">' + [[1, 'A'], [1.15, 'A+'], [1.3, 'A++']].map(([v, l]) => '<button data-fs="' + v + '" class="' + (S.fsz === v ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
   if(S.pack) h += '<div class="card"><div class="info"><div class="nm">🌙 ' + tr('Bay theme') + '</div></div><div class="seg" style="width:200px"><button id="thN" class="' + (S.theme !== 'moon' ? 'on' : '') + '">' + tr('Normal') + '</button><button id="thM" class="' + (S.theme === 'moon' ? 'on' : '') + '">' + tr('Moonlight') + '</button></div></div>';
@@ -2206,6 +2433,7 @@ function bindSettings(){
   $('stMute1').onclick = () => { setMute(false); renderMore(); }; $('stMute0').onclick = () => { setMute(true); renderMore(); };
   $('stSnd1').onclick = () => set('snd', true); $('stSnd0').onclick = () => set('snd', false);
   $('stWav1').onclick = () => { S.waves = true; wavesStart(); saveNow(); renderMore(); }; $('stWav0').onclick = () => { S.waves = false; wavesStop(); saveNow(); renderMore(); };
+  $('stVib1').onclick = () => { S.vib = true; saveNow(); buzz(30); renderMore(); }; $('stVib0').onclick = () => set('vib', false);
   $('stEasy1').onclick = () => set('easy', true); $('stEasy0').onclick = () => set('easy', false);
   $('iMore').querySelectorAll('[data-fs]').forEach(b => b.onclick = () => set('fsz', +b.dataset.fs));
   if($('thN')){ $('thN').onclick = () => { S.theme = 'normal'; propsKey = ''; saveNow(); renderMore(); }; $('thM').onclick = () => { S.theme = 'moon'; propsKey = ''; saveNow(); renderMore(); }; }
@@ -2222,28 +2450,53 @@ function applySettings(){
   $('muteBtn').textContent = S.mute ? '🔇' : '🔊';
 }
 function tideHtml(){
-  let h = '<h2>🌊 ' + tr('New Tide') + '</h2><div class="card"><div class="art">🌊</div><div class="info"><div class="nm">' + tr('Bonus now') + ': +' + Math.round(S.tide * CONFIG.TIDE_BONUS * 100) + '% 🐚</div><div class="sub">' + tr('Each New Tide adds +{n}% shells forever.', {n:Math.round(CONFIG.TIDE_BONUS * 100)}) + '</div></div></div>';
-  h += '<p><b>' + tr('You keep:') + '</b> ' + tr('all your otters and their friendship, pearls, the otter book, outfits, toys, food and special shells.') + '</p>';
-  h += '<p><b>' + tr('Starts over:') + '</b> ' + tr('shells, areas, upgrades, otter levels and Grandma’s tasks. All otters come home to Calm Bay.') + '</p>';
-  if(tideReady()) h += '<button class="btn wide sea" id="tdGo">🌊 ' + tr('Start a New Tide') + '</button>';
-  else h += '<p class="center tag" style="display:block;padding:8px">🔒 ' + tr('Open {n} areas first ({h}/{n}).', {n:CONFIG.TIDE_AREAS, h:S.open.length}) + '</p>';
+  const g = glassGain(), G = S.glass || 0, ok = g >= CONFIG.TIDE_MIN;
+  const row = (t, d) => '<div class="card" style="display:block"><div class="nm">' + t + '</div><div class="sub">' + d + '</div></div>';
+  let h = '<h2>🌊 ' + tr('New Tide') + '</h2>';
+  h += '<div class="center" style="padding:4px 0 8px"><div style="font-size:54px">' + GLASS + '</div>' +
+    '<div style="font-size:22px;font-weight:900">' + tr('You have {n} Sea Glass', {n:fmt(G)}) + '</div>' +
+    '<div class="muted">' + tr('Each Sea Glass gives +3% shells forever → now ×{m}', {m:glassMul().toFixed(2)}) + '</div>' +
+    (S.tide ? '<div class="muted" style="font-size:12px;margin-top:2px">' + tr('New Tides: {n}', {n:S.tide}) + '</div>' : '') + '</div>';
+  h += row(tr('New Tide now for +{g} Sea Glass', {g:fmt(g)}),
+    tr('More shells earned this run = more Sea Glass. You need at least 10 (about {c} shells earned). Each New Tide makes Sea Glass harder to get.', {c:fmt(glassNeed())}) +
+    '<br>' + tr('Earned this run:') + ' ' + fmt(S.run || 0) + ' 🐚');
+  h += row('🔄 ' + tr('Starts over'), tr('Shells, otters, areas, Build upgrades, toys, food, gift shells, Grandma’s tasks and player level.'));
+  h += row('✅ ' + tr('You keep'), tr('Sea Glass, pearls, the otter book, outfits, pearl / holiday / Moonlight Bay otters, settings and stats.'));
+  h += row('🏡 ' + tr('Decorations'), tr('You keep every decoration you bought. They go back in the box, ready to place again.'));
+  h += row('🎁 ' + tr('Head start'), tr('You start the new run with {n} shells per Sea Glass.', {n:CONFIG.GLASS_START}));
+  h += row('📈 ' + tr('Harder each time'), tr('Every New Tide doubles all shell prices. Next run: prices ×{m}', {m:fmt(tideMul() * 2)}));
+  h += row('🏅 ' + tr('Tide goals'), TIDE_GOALS.map(x => ((S.tideAch || {})[x.n] ? '✅ ' : '⬜ ') + L(x) + ' (' + tr('New Tide ×{n}', {n:x.n}) + ') +' + x.p + ' ' + PEARL).join('<br>'));
+  h += ok ? '<button class="btn wide sea" id="tdGo">🌊 ' + tr('New Tide for +{g} Sea Glass', {g:fmt(g)}) + '</button>'
+          : '<button class="btn wide ghost" disabled>' + tr('Not enough yet') + '</button>';
   return h;
 }
 function doTide(){
-  confirmBox('🌊 ' + tr('Start a New Tide'), tr('Your otters all swim home to Calm Bay and you get +{n}% shells forever. Ready?', {n:Math.round(CONFIG.TIDE_BONUS * 100)}), tr('Let’s go!'), () => {
-    S.tide++; S.s = CONFIG.START_SHELLS; shownS = S.s;
+  const g = glassGain(); if(g < CONFIG.TIDE_MIN) return;
+  confirmBox('🌊 ' + tr('Start a New Tide?'), tr('Your bay starts over, but you get +{g} Sea Glass (×{m} shells forever).', {g:fmt(g), m:(1 + CONFIG.GLASS_BONUS * ((S.glass || 0) + g)).toFixed(2)}), tr('Yes, New Tide!'), () => {
+    const g2 = glassGain(); if(g2 < CONFIG.TIDE_MIN) return;
+    const F = newState();
+    S.glass = (S.glass || 0) + g2; S.tide++;
+    S.s = F.s + CONFIG.GLASS_START * S.glass; S.run = 0; shownS = S.s;
     S.open = ['bay']; S.ar = {bay:newArea()}; S.cur = 'bay'; S.invites = {}; S.freeUp = false;
-    S.otters.forEach(d => { d.a = 'bay'; d.lv = 1; d.nap = 0; d.spot = undefined; });
+    S.xp = 0; S.lv = 1; S.inv = F.inv; S.shells = F.shells; S.toys = F.toys;
+    S.decor.placed = {}; decorKey = '';
+    // otters start over, except the ones from pearls, holidays or the Moonlight Bay pack
+    S.otters = S.otters.filter(d => { const K = KIND(d.k); return K.paid || K.ev || d.gem; });
+    S.otters.forEach(d => { d.a = 'bay'; d.lv = 1; d.nap = 0; d.spot = undefined; d.pup = false; d.par = null; d.wf = 0; });
+    S.otters.forEach(d => { if(d.bf && !otterById(d.bf)) d.bf = null; });
+    const first = makeOtter({k:'river', a:'bay', per:'playful', fav:'scallop'});
+    if(!S.avatar || !otterById(S.avatar)) S.avatar = first.id;
     S.visitor = null;
+    tideGoals();
     sfx('level'); saveNow();
     for(const k in actors){ actors[k].el.remove(); delete actors[k]; }
     propsKey = ''; showView('Bay');
-    showReward('🌊', tr('A New Tide!'), '+' + Math.round(S.tide * CONFIG.TIDE_BONUS * 100) + '% 🐚 ' + tr('forever'));
+    showReward('🌊', tr('A New Tide!'), '+' + fmt(g2) + ' ' + GLASS + ' ' + tr('Sea Glass') + '<br>🐚 ×' + glassMul().toFixed(2) + ' ' + tr('forever'));
   });
 }
 function statsHtml(){
   const st = S.stats, rows = [
-    ['🐚', tr('Shells found'), fmt(st.shells)], ['🦦', tr('Otters'), S.otters.length], ['🍼', tr('Pups born'), st.pups], ['📖', tr('Otter book'), KINDS.filter(k => S.book[k.id]).length + '/' + KINDS.length],
+    ['🐚', tr('Shells found'), fmt(st.shells)], ['🦦', tr('Otters'), S.otters.length], ['🍼', tr('Pups born'), st.pups], ['📖', tr('Otter book'), KINDS.filter(k => S.book[k.id]).length + '/' + KINDS.length], ['⭐', tr('Mastered'), KINDS.filter(k => isMast(k.id)).length + '/' + KINDS.length], ['🏡', tr('Decor owned'), Object.keys(S.decor.owned).length + '/' + DECOR.length],
     ['💛', tr('Pets'), st.pets], ['🍽️', tr('Meals'), st.feeds], ['🧸', tr('Playtimes'), st.toys], ['🎁', tr('Shells given'), st.gifts],
     ['🤹', tr('Best juggling combo'), st.combo], ['🌊', tr('Washed-up shells'), st.washes], ['🕊️', tr('Golden seagulls'), st.gulls], ['🎮', tr('Mini games played'), st.games],
     ['⏱️', tr('Time played'), fmtTime(st.play)], ['🔥', tr('Daily streak'), S.daily.streak]];
@@ -2704,6 +2957,7 @@ function checkPups(t, offline){
 }
 let tickN = 0, lastPhase = null;
 function tick(){
+  if(appHidden) return;
   const t = now();
   stepWorld(1, t);
   S.stats.play++; tickN++;
@@ -2741,8 +2995,9 @@ function tick(){
     if(ringFor && tickN % 3 === 0 && ringView === 'main') openRing(ringFor, 'main');
   }
 }
-let lastFrame = performance.now();
+let lastFrame = performance.now(), appHidden = false;
 function frame(ts){
+  if(appHidden || ts - lastFrame < 31){ requestAnimationFrame(frame); return; }
   const dt = Math.min(0.1, (ts - lastFrame) / 1000); lastFrame = ts;
   if(S && curView === 'Bay' && !G){ stepActors(dt); stepGull(dt); }
   if(S) tickShellDisplay();
@@ -2832,8 +3087,8 @@ function startNewGameName(first, val){
 }
 
 /* ---------- start-up ---------- */
-function goBackground(){ if(!S) return; saveNow(); wavesStop(); try{ if(AC && AC.state === 'running') AC.suspend(); }catch(e){} }
-function goForeground(){ if(!S) return; catchUp(); try{ if(AC && AC.state === 'suspended') AC.resume().then(wavesStart); }catch(e){} if(curView === 'Bay') renderBay(); }
+function goBackground(){ appHidden = true; document.body.classList.add('paused'); if(!S) return; saveNow(); wavesStop(); try{ if(AC && AC.state === 'running') AC.suspend(); }catch(e){} }
+function goForeground(){ appHidden = false; document.body.classList.remove('paused'); lastFrame = performance.now(); if(!S) return; catchUp(); try{ if(AC && AC.state === 'suspended') AC.resume().then(wavesStart); }catch(e){} if(curView === 'Bay') renderBay(); }
 function boot(){
   $('loadOtter').innerHTML = otterSVG({k:'sea', o:{}}, {shell:'scallop'});
   const lang0 = (load() || {}).lang || ((navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en');
@@ -2855,7 +3110,7 @@ function boot(){
   }, 1300);
   $('mClose').onclick = closeModal;
   $('modalBg').addEventListener('pointerdown', e => { if(e.target === $('modalBg') && $('mClose').style.display !== 'none') closeModal(); });
-  $('pShell').onclick = openBoosts;
+  $('pShell').onclick = () => { if(S && S.s >= shellMax()) showMaxShells(); else openBoosts(); };
   $('pPearl').onclick = () => { showView('Shop'); shopTab = 'special'; renderShop(); };
   $('pLevel').onclick = () => { showView('More'); moreTab = 'stats'; renderMore(); };
   $('profBtn').onclick = () => { showView('More'); moreTab = 'settings'; renderMore(); };
@@ -3121,6 +3376,67 @@ const FR = {
   '{n} would love to live in your bay!':'{n} aimerait vivre dans ta baie!',
 };
 
+
+Object.assign(FR, {
+  'Max shells reached! Tap your shells to see what to do.':'Coquillages au max! Touche tes coquillages pour voir quoi faire.',
+  'Max shells!':'Coquillages au max!',
+  'Your shells are full at {m}. Shells stop adding up until you spend some.':'Tes coquillages sont pleins à {m}. Ils ne s’additionnent plus tant que tu n’en dépenses pas.',
+  'Start a New Tide to raise your max to {m} and get Sea Glass!':'Commence une nouvelle marée pour monter ton max à {m} et gagner du verre de mer!',
+  'Go to New Tide':'Aller à la nouvelle marée',
+  'Spend it in the Shop':'Les dépenser à la boutique',
+  'You have {n} Sea Glass':'Tu as {n} verres de mer',
+  'Each Sea Glass gives +3% shells forever → now ×{m}':'Chaque verre de mer donne +3 % de coquillages pour toujours → maintenant ×{m}',
+  'New Tides: {n}':'Nouvelles marées : {n}',
+  'New Tide now for +{g} Sea Glass':'Nouvelle marée maintenant pour +{g} verres de mer',
+  'More shells earned this run = more Sea Glass. You need at least 10 (about {c} shells earned). Each New Tide makes Sea Glass harder to get.':'Plus tu gagnes de coquillages pendant cette partie, plus tu as de verre de mer. Il en faut au moins 10 (environ {c} coquillages gagnés). Chaque nouvelle marée rend le verre de mer plus dur à gagner.',
+  'Earned this run:':'Gagné cette partie :',
+  'Starts over':'Recommence',
+  'Shells, otters, areas, Build upgrades, toys, food, gift shells, Grandma’s tasks and player level.':'Coquillages, loutres, zones, améliorations, jouets, nourriture, coquillages-cadeaux, tâches de Mamie et niveau du joueur.',
+  'You keep':'Tu gardes',
+  'Sea Glass, pearls, the otter book, outfits, pearl / holiday / Moonlight Bay otters, settings and stats.':'Verre de mer, perles, le livre des loutres, les tenues, les loutres de perles / des fêtes / Baie au clair de lune, réglages et stats.',
+  'Head start':'Coup de pouce',
+  'You start the new run with {n} shells per Sea Glass.':'Tu commences la nouvelle partie avec {n} coquillages par verre de mer.',
+  'Harder each time':'Plus dur à chaque fois',
+  'Every New Tide doubles all shell prices. Next run: prices ×{m}':'Chaque nouvelle marée double tous les prix en coquillages. Prochaine partie : prix ×{m}',
+  'Tide goals':'Objectifs de marée',
+  'New Tide ×{n}':'Nouvelle marée ×{n}',
+  'New Tide for +{g} Sea Glass':'Nouvelle marée pour +{g} verres de mer',
+  'Not enough yet':'Pas encore assez',
+  'Start a New Tide?':'Commencer une nouvelle marée?',
+  'Your bay starts over, but you get +{g} Sea Glass (×{m} shells forever).':'Ta baie recommence, mais tu gagnes +{g} verres de mer (×{m} coquillages pour toujours).',
+  'Yes, New Tide!':'Oui, nouvelle marée!',
+  'Sea Glass':'verre de mer',
+  'Toys stay until your next New Tide. Otters love to play!':'Les jouets restent jusqu’à ta prochaine nouvelle marée. Les loutres adorent jouer!',
+});
+Object.assign(FR, {
+  'New in your book: {k}! +1% shells forever': 'Nouvelle dans ton livre : {k} ! +1 % de coquillages pour toujours',
+  'Mastered: {k}! +2% shells forever': 'Maîtrisée : {k} ! +2 % de coquillages pour toujours',
+  'Page mastered!': 'Page maîtrisée !',
+  'Mastered': 'Maîtrisée',
+  'Lv {n} to master': 'Niv. {n} pour maîtriser',
+  'Book bonus: +{b}% shells forever': 'Bonus du livre : +{b} % de coquillages pour toujours',
+  'New otter kind: +1%. Get one to level {n} to master it: +2%. Full page: +10% and 25 pearls. Fully mastered page: +25% and 50 pearls. Your book is never lost, even on a New Tide.': 'Nouvelle sorte de loutre : +1 %. Monte-en une au niveau {n} pour la maîtriser : +2 %. Page complète : +10 % et 25 perles. Page entièrement maîtrisée : +25 % et 50 perles. Ton livre n’est jamais perdu, même avec une Nouvelle Marée.',
+  'found': 'trouvées',
+  'mastered': 'maîtrisées',
+  'Rare ones': 'Les rares',
+  'Decor': 'Déco',
+  'Buy once, keep forever. Tap one you own to place it in {a}, tap again to put it away. Drag it in the bay to move it. Each one placed: +2% shells in that area.': 'Achète une fois, garde pour toujours. Touche une déco que tu as pour la placer dans {a}, touche encore pour la ranger. Glisse-la dans la baie pour la déplacer. Chaque déco placée : +2 % de coquillages dans cette zone.',
+  'Placed here': 'Placées ici',
+  'Build the little dock for more spots.': 'Construis le petit quai pour plus de places.',
+  'Comes back at {e}': 'Revient à {e}',
+  'In the bay': 'Dans la baie',
+  'Tap to place': 'Touche pour placer',
+  'Unlocks at level {n}': 'Débloqué au niveau {n}',
+  '{d} bought! Tap it again to place it.': '{d} achetée ! Touche-la encore pour la placer.',
+  'Put away': 'Rangée',
+  'No more room here. Build the little dock for more decor spots.': 'Plus de place ici. Construis le petit quai pour plus de places de déco.',
+  'Placed! Drag it in the bay to move it.': 'Placée ! Glisse-la dans la baie pour la déplacer.',
+  'drag to move': 'glisse pour déplacer',
+  'Vibration': 'Vibration',
+  'Decorations': 'Décorations',
+  'You keep every decoration you bought. They go back in the box, ready to place again.': 'Tu gardes toutes les décorations achetées. Elles retournent dans la boîte, prêtes à être replacées.',
+  'Decor owned': 'Décos achetées',
+});
 </script>
 </body>
 </html>
