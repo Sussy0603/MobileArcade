@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2b2140">
+<title>Tiny Kingdoms</title>
+<style>
+:root{--bg:#2b2140;--panel:#3d2f5a;--panel2:#4b3a6e;--ink:#fff6e6;--gold:#ffd166;--pink:#ff8fab;--green:#7bd389;--dim:#a99cc4;--red:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:ui-monospace,"Courier New",monospace;font-weight:700;overflow:hidden;touch-action:manipulation}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.screen.on{display:flex}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+button:disabled{cursor:default}
+.btn{background:var(--pink);color:#2b2140;padding:14px 22px;border-radius:6px;box-shadow:0 4px 0 #b85a75;font-size:18px;min-width:190px}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b85a75}
+.btn.alt{background:var(--panel2);color:var(--ink);box-shadow:0 4px 0 #241a38}
+.btn.gold{background:var(--gold);box-shadow:0 4px 0 #b8902f}
+.btn.small{padding:10px 14px;font-size:15px;min-width:0}
+.btn:disabled{opacity:.45;transform:none}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
+h1{margin:0;font-size:46px;line-height:.95;color:var(--gold);text-shadow:4px 4px 0 #b85a75;letter-spacing:2px}
+.tag{margin:0;color:var(--pink);font-size:15px}
+.how{margin:6px 0 0;color:var(--dim);font-size:13px;max-width:310px;line-height:1.5}
+.logo{width:128px;height:104px;image-rendering:pixelated;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.head{display:flex;align-items:center;gap:10px;padding:12px;background:var(--panel)}
+.head h2{flex:1;margin:0;font-size:20px}
+.head .back{font-size:22px;width:40px;height:40px;border-radius:6px;background:var(--panel2)}
+.pill{background:var(--panel2);padding:6px 10px;border-radius:20px;font-size:15px}
+.scroll{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.tabs{display:flex;gap:6px;padding:10px 10px 0}
+.tab{flex:1;padding:10px 4px;border-radius:6px 6px 0 0;background:var(--panel);font-size:12px;color:var(--dim)}
+.tab.on{background:var(--panel2);color:var(--ink)}
+.tab:disabled{opacity:.4}
+.tab b{display:block;font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px;background:var(--panel2);margin:0 10px;border-radius:0 0 8px 8px}
+.lvl{aspect-ratio:1;border-radius:8px;background:var(--bg);font-size:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 4px 0 #1b1430}
+.lvl:active{transform:translateY(3px);box-shadow:0 1px 0 #1b1430}
+.lvl:disabled{opacity:.4;box-shadow:none}
+.lvl small{font-size:14px;color:var(--gold);letter-spacing:1px}
+.lvl em{font-style:normal;font-size:11px;color:var(--dim)}
+.ucard{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:8px;padding:10px}
+.ucard .ico{width:52px;height:52px;border-radius:6px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:28px;flex:none}
+.ucard .info{flex:1;font-size:13px;color:var(--dim);line-height:1.45}
+.ucard .info b{color:var(--ink);font-size:16px}
+.dots{color:var(--gold);letter-spacing:2px}
+.set{display:flex;align-items:center;justify-content:space-between;background:var(--panel);padding:14px;border-radius:8px;font-size:16px;gap:10px}
+.set small{display:block;color:var(--dim);font-size:12px;margin-top:4px;font-weight:400}
+.seg{display:flex;gap:6px}
+.seg button{background:var(--panel2);padding:10px 12px;border-radius:6px;font-size:14px;box-shadow:0 3px 0 #241a38}
+.seg button.on{background:var(--gold);color:#2b2140;box-shadow:0 3px 0 #b8902f}
+.seg button:disabled{opacity:.35}
+.qbox{background:var(--panel);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:16px}
+/* game */
+.hud{display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--panel);height:50px}
+.hud .ib{width:38px;height:38px;border-radius:6px;background:var(--panel2);font-size:16px;flex:none}
+.stat{background:var(--bg);border-radius:6px;padding:6px 8px;font-size:15px;white-space:nowrap}
+.stat small{color:var(--green);font-size:11px}
+.stat.grow{flex:1;text-align:center}
+.bump{animation:pop .3s}
+@keyframes pop{40%{transform:scale(1.18)}}
+#stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0}
+#cv{image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;display:block}
+#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(27,20,48,.92);padding:10px 14px;border-radius:8px;font-size:14px;max-width:90%;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none;line-height:1.4;z-index:2}
+#toast.on{opacity:1}
+#clans{position:absolute;left:6px;bottom:6px;display:flex;gap:4px;pointer-events:none}
+#clans span{background:rgba(27,20,48,.8);border-radius:10px;padding:3px 7px;font-size:12px;border-bottom:3px solid}
+#clans span.dead{opacity:.35;text-decoration:line-through}
+#clans span.cur{transform:scale(1.15)}
+#panel{background:var(--panel);padding:8px;height:122px;display:flex;flex-direction:column;gap:6px}
+.pinfo{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--dim);line-height:1.4}
+.pinfo img{width:48px;height:48px;image-rendering:pixelated;background:var(--bg);border-radius:6px;flex:none}
+.pinfo b{color:var(--ink);font-size:15px}
+.pinfo .st{color:var(--ink)}
+.cards{display:flex;gap:6px;justify-content:center}
+.card{flex:1;max-width:84px;border-radius:8px;background:var(--panel2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;padding:4px 2px;box-shadow:0 3px 0 #241a38;line-height:1.3}
+.card img{width:36px;height:36px;image-rendering:pixelated}
+.card:active{transform:translateY(2px);box-shadow:0 1px 0 #241a38}
+.card.poor{opacity:.45}
+.card.no{animation:shake .25s}
+.card.lock{opacity:.25}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.prow{display:flex;gap:8px;align-items:center}
+.prow .msg{flex:1;font-size:13px;color:var(--dim);line-height:1.35}
+#bEnd{background:var(--gold);color:#2b2140;border-radius:6px;padding:12px 10px;font-size:16px;box-shadow:0 4px 0 #b8902f;white-space:nowrap}
+#bEnd:active{transform:translateY(3px);box-shadow:0 1px 0 #b8902f}
+#bEnd:disabled{opacity:.4}
+#bEnd.ready{animation:glow 1.2s ease-in-out infinite}
+@keyframes glow{50%{background:#fff0b3}}
+/* overlays */
+.ov{position:fixed;inset:0;background:rgba(20,14,36,.8);display:none;align-items:center;justify-content:center;z-index:10;padding:20px}
+.ov.on{display:flex}
+.box{background:var(--panel);border-radius:12px;padding:22px;text-align:center;width:100%;max-width:330px;display:flex;flex-direction:column;gap:12px;animation:pop .35s}
+.box h3{margin:0;font-size:26px;color:var(--gold)}
+.box p{margin:0;color:var(--dim);font-size:14px;line-height:1.5}
+.stars{font-size:40px;letter-spacing:6px}
+.stars i{font-style:normal;display:inline-block;opacity:.25}
+.stars i.got{opacity:1;color:var(--gold);animation:pop .4s backwards}
+.stars i.got:nth-child(2){animation-delay:.25s}
+.stars i.got:nth-child(3){animation-delay:.5s}
+.adbox{font-size:18px}
+</style>
+</head>
+<body>
+
+<!-- TITLE -->
+<div id="sTitle" class="screen on">
+  <div class="center">
+    <img id="logo" class="logo" alt="">
+    <h1>TINY<br>KINGDOMS</h1>
+    <p class="tag" data-t="tagline"></p>
+    <button class="btn gold" id="bCont" data-t="cont" style="display:none"></button>
+    <button class="btn" id="bCamp" data-t="play"></button>
+    <button class="btn alt" id="bQuick" data-t="quick"></button>
+    <div class="row">
+      <button class="btn alt small" id="bUp" data-t="upgrades"></button>
+      <button class="btn alt small" id="bSet" data-t="settings"></button>
+    </div>
+    <p class="how" data-t="how"></p>
+  </div>
+</div>
+
+<!-- CAMPAIGN MAP -->
+<div id="sMap" class="screen">
+  <div class="head"><button class="back" data-go="sTitle">←</button><h2 data-t="worlds"></h2><span class="pill">🪙 <span class="gcount"></span></span></div>
+  <div style="flex:1;overflow-y:auto;padding-bottom:16px">
+    <div class="tabs" id="tabs"></div>
+    <div class="grid" id="grid"></div>
+    <div class="row" style="margin-top:16px"><button class="btn alt small" data-go="sUp" data-t="upgrades"></button></div>
+  </div>
+</div>
+
+<!-- QUICK MATCH -->
+<div id="sQuick" class="screen">
+  <div class="head"><button class="back" data-go="sTitle">←</button><h2 data-t="quick"></h2></div>
+  <div class="scroll">
+    <div class="qbox"><span data-t="qmap"></span><div class="seg" id="qSize"></div></div>
+    <div class="qbox"><span data-t="rivals"></span><div class="seg" id="qAis"></div></div>
+    <div class="qbox"><span data-t="ai"></span><div class="seg" id="qDiff"></div></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="bQStart" data-t="start"></button></div>
+  </div>
+</div>
+
+<!-- UPGRADES -->
+<div id="sUp" class="screen">
+  <div class="head"><button class="back" id="upBack">←</button><h2 data-t="upgrades"></h2><span class="pill">🪙 <span class="gcount"></span></span></div>
+  <div class="scroll" id="upList"></div>
+</div>
+
+<!-- SETTINGS -->
+<div id="sSet" class="screen">
+  <div class="head"><button class="back" data-go="sTitle">←</button><h2 data-t="settings"></h2></div>
+  <div class="scroll">
+    <div class="set"><div data-t="sound"></div><button class="btn alt small" id="tSound"></button></div>
+    <div class="set"><div data-t="language"></div><button class="btn alt small" id="tLang"></button></div>
+    <div class="set"><div data-t="aiSpeed"></div><button class="btn alt small" id="tSpeed"></button></div>
+    <div class="set"><div><span data-t="saver"></span><small data-t="saverDesc"></small></div><button class="btn alt small" id="tSaver"></button></div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="sGame" class="screen">
+  <div class="hud">
+    <button class="ib" id="bPause">⏸</button>
+    <div class="stat" id="hTurnBox"><span data-t="turn"></span> <span id="hTurn">1</span></div>
+    <div class="stat grow" id="hFishBox">🐟 <span id="hFish">0</span> <small id="hFishInc"></small></div>
+    <div class="stat grow" id="hYarnBox">🧶 <span id="hYarn">0</span> <small id="hYarnInc"></small></div>
+    <button class="ib" id="bUndo">↶</button>
+  </div>
+  <div id="stage">
+    <canvas id="cv" width="200" height="200"></canvas>
+    <div id="toast"></div>
+    <div id="clans"></div>
+  </div>
+  <div id="panel"></div>
+</div>
+
+<div id="ov" class="ov"><div class="box" id="ovBox"></div></div>
+<div id="adOv" class="ov"><div class="box adbox">📺 <span data-t="adPlaying"></span></div></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   TINY KINGDOMS — cat clans, hex castles, turn-based empire building.
+   ---------------------------------------------------------------------
+   CONFIG: every tuning number lives here. Change these to tune the feel.
+   ===================================================================== */
+const CONFIG = {
+  FPS: 30,                  // frame cap while something moves (30 keeps the phone cool)
+  SAVER_FPS: 20,            // frame cap in Battery Saver mode
+  // The game only draws when something changes. When nothing moves, it draws NOTHING.
+
+  START_FISH: 5,            // 🐟 at the start of a match
+  START_YARN: 2,            // 🧶 at the start of a match
+  CASTLE_FISH: [3, 5, 7],   // 🐟 per turn from a castle at level 1 / 2 / 3
+  CASTLE_YARN: [1, 2, 3],   // 🧶 per turn from a castle at level 1 / 2 / 3
+  CAPITAL_LVL: 2,           // every clan's home castle starts at this level
+  POND_FISH: 2,             // 🐟 per turn from a fish pond you own
+  BUSH_YARN: 2,             // 🧶 per turn from a yarn bush you own
+  UPGRADE_COST: [[8,4], [14,8]],  // [🐟,🧶] to upgrade castle 1→2 and 2→3
+  UNIT_CAP_BASE: 3,         // max cats = this + UNIT_CAP_PER_CASTLE × castles
+  UNIT_CAP_PER_CASTLE: 2,
+
+  ROUGH_DEF: 1.5,           // defense bonus on forest / deep snow / ash
+  CASTLE_DEF: 1.3,          // defense bonus in your own castle (level 1)...
+  CASTLE_DEF_PER_LVL: 0.2,  // ...+ this per castle level above 1
+  DMG_MUL: 4.5,             // overall damage size (higher = deadlier fights)
+  HEAL_CASTLE: 3,           // HP healed on your own castle at turn start
+  HEAL_REST: 2,             // HP healed when a cat did nothing last turn
+
+  // AI. Difficulty goes from 0 (easy) to 2 (hard). Values in between blend.
+  AI_INCOME: [0.85, 1.0, 1.15],   // AI income multiplier at easy / normal / hard
+  AI_NOISE: [5, 2, 0],            // random silliness in AI choices
+  AI_CAREFUL: [0, 0.5, 1],        // how much the AI avoids danger
+  AI_PUSH_TURN: 8,                // after this turn the AI gets braver every turn (no endless stand-offs)
+  AI_STEP_MS: 200,                // pause between AI actions (normal speed)
+  AI_STEP_FAST: 90,               // pause between AI actions (fast)
+  MOVE_STEP_MS: 75,               // time to slide one hex
+
+  STAR3_EXTRA: 2,           // 3 stars if you win in ≤ par + this many turns
+  STAR2_EXTRA: 7,           // 2 stars if you win in ≤ par + this many turns
+  GOLD_FIRST: 30,           // gold for first clear + 10 per star
+  GOLD_REPLAY: 10,          // gold for replays + 5 per star
+  GOLD_QUICK: 15,           // gold per rival clan in quick match (× difficulty bonus)
+  UP_COST: [40, 80, 140],   // gold cost for Royal Upgrade level 1 / 2 / 3
+  MAX_PARTICLES: 40, SAVER_PARTICLES: 10,
+};
+
+// Cats. Costs are [🐟, 🧶].
+const UNITS = {
+  kitten:  { cost:[4,0],  hp:6,  atk:1, def:1, move:3, range:1, sneaky:true },
+  warrior: { cost:[6,2],  hp:10, atk:2, def:2, move:2, range:1 },
+  archer:  { cost:[6,4],  hp:8,  atk:2, def:1, move:2, range:2 },
+  chonk:   { cost:[10,6], hp:15, atk:2, def:3, move:1, range:1, fastCapture:true },
+};
+const UNIT_ORDER = ['kitten','warrior','archer','chonk'];
+// Campaign: level index (0 = 1-1) where each cat unlocks. Quick Match has them all.
+const UNLOCK = { kitten:0, warrior:0, archer:1, chonk:3 };
+
+// Campaign. size S = 7×9 hexes, M = 8×11. ai = rival clans. diff 0..2. par = turns for 3 stars.
+const LEVELS = [
+  { w:0, size:'S', ai:1, diff:0,   neutral:2, par:9,  seed:101 },
+  { w:0, size:'S', ai:1, diff:0.3, neutral:3, par:10, seed:202 },
+  { w:0, size:'S', ai:1, diff:0.6, neutral:3, par:11, seed:303 },
+  { w:0, size:'S', ai:1, diff:0.9, neutral:4, par:12, seed:404 },
+  { w:0, size:'M', ai:2, diff:0.6, neutral:4, par:14, seed:505 },
+  { w:1, size:'S', ai:1, diff:1,   neutral:3, par:11, seed:606 },
+  { w:1, size:'M', ai:1, diff:1.1, neutral:4, par:13, seed:707 },
+  { w:1, size:'M', ai:2, diff:1,   neutral:4, par:15, seed:808 },
+  { w:1, size:'M', ai:2, diff:1.3, neutral:5, par:16, seed:909 },
+  { w:1, size:'M', ai:2, diff:1.5, neutral:5, par:17, seed:1010 },
+  { w:2, size:'M', ai:2, diff:1.4, neutral:4, par:15, seed:1111 },
+  { w:2, size:'M', ai:2, diff:1.7, neutral:5, par:16, seed:1212 },
+  { w:2, size:'M', ai:3, diff:1.5, neutral:5, par:18, seed:1313 },
+  { w:2, size:'M', ai:3, diff:1.8, neutral:5, par:19, seed:1414 },
+  { w:2, size:'M', ai:3, diff:2,   neutral:6, par:20, seed:1515 },
+];
+const SIZES = { S:{ cols:7, rows:9 }, M:{ cols:8, rows:11 } };
+const WORLD_ICON = ['🌼','❄️','🌋'];
+
+/* ===================== TEXT (EN / FR) ===================== */
+const L = {
+ en:{ play:'CAMPAIGN', quick:'Quick Match', cont:'▶ Continue', upgrades:'Royal Upgrades', settings:'Settings',
+  tagline:'Cat clans. Tiny castles. Big plans.',
+  how:'Move your cats on the hexes. Take castles 🏰 to earn 🐟 and 🧶 every turn. Train more cats. Take every enemy castle to win!',
+  worlds:'Campaign', w0:'Meadow', w1:'Snowy Peaks', w2:'Volcano', level:'Level',
+  qmap:'Map size', small:'Small', medium:'Medium', rivals:'Rival clans', ai:'AI', easy:'Easy', normal:'Normal', hard:'Hard', start:'START',
+  turn:'Turn', endTurn:'END TURN ▶', thinking:'{c} is thinking…', yourTurn:'Your turn!',
+  tapHint:'Tap a cat 🐱 or your castle 🏰',
+  kitten:'Kitten Scout', warrior:'Warrior Cat', archer:'Archer Cat', chonk:'Big Chonk',
+  d_kitten:'Fast. Sneaks past enemies.', d_warrior:'Strong fighter.', d_archer:'Hits from 2 hexes away.', d_chonk:'Slow tank. Takes castles at once!',
+  hp:'HP', atk:'ATK', def:'DEF', mv:'MOVE', rng:'RANGE',
+  castle:'Castle', lv:'Lv', income:'+{f}🐟 +{y}🧶 / turn', upgrade:'Upgrade', maxLvl:'Max level',
+  occupied:'Move the cat away to train here.', cap:'Too many cats! Take more castles.', poor:'Not enough 🐟 / 🧶', locked:'Locked',
+  enemyCastle:"{c}'s castle", neutralCastle:'Free castle. Go take it!', capturing:'Taking it… stay 1 turn!',
+  pond:'Fish pond: +2🐟 every turn. Step on it!', bush:'Yarn bush: +2🧶 every turn. Step on it!', yours:'Yours ✓',
+  done:'Done this turn', canMove:'Tap a glowing hex to move.', canAtk:'Tap a red enemy to attack!',
+  captured:'Castle taken! 🏰', defeated:'{c} is defeated!', lostCastle:'You lost a castle!',
+  win:'Victory!', lose:'Defeat…', loseSub:'Your clan lost all its castles.', turnsUsed:'Won in {n} turns', earned:'Gold',
+  doubleGold:'📺 x2 Gold', next:'Next ▶', retry:'↻ Retry', map:'Map', menu:'Menu', allDone:'You beat the whole campaign! 👑',
+  paused:'Paused', resume:'Resume', restart:'Restart', quit:'Quit',
+  undoQ:'Undo this whole turn?', undoSub:'Your cats go back to where they were at the start of this turn.', undoAd:'📺 Watch ad to undo', undoFree:'↶ Undo', undone:'Turn undone ↶', cancel:'Cancel', noUndo:'Nothing to undo yet.',
+  u_fish:'Fish Farms', ud_fish:'+1🐟 per castle every turn', u_yarn:'Yarn Spinner', ud_yarn:'+1🧶 every turn',
+  u_fur:'Thick Fur', ud_fur:'+1 HP for all your cats', u_treasury:'Royal Treasury', ud_treasury:'+3🐟 at the start of a match',
+  buy:'Buy', max:'MAX',
+  pack:'Royal Pack — $2.99', packDesc:'+300🪙, undo with no ads, double gold forever, a golden crown for your clan. One-time.', packOwned:'Royal Pack owned ✓',
+  adPlaying:'Test ad playing…', storeNA:'Real payments work in the Android app through Google Play.', storeLoading:'Store is still loading. Try again in a moment.', storeErr:'Store error. Please try again.', demoBuy:'Demo: get it free', close:'Close', restore:'Restore purchases', restoring:'Checking your purchases…', thanks:'Thank you!',
+  sound:'Sound', language:'Language', aiSpeed:'AI speed', fast:'Fast', saver:'Battery saver', saverDesc:'Fewer effects, cooler phone', on:'ON', off:'OFF',
+  t1:'Tap your kitten, then a glowing hex to move.', t2:'Walk onto a free castle 🏰 and stay 1 turn to take it.',
+  t3:'Tap your castle to train cats with 🐟 and 🧶.', t4:'Tap a red enemy to attack. Take ALL their castles to win!',
+  t5:'Fish ponds and yarn bushes give more every turn. Step on them!', t6:'Press END TURN when your cats are done.',
+  newUnit:'New cat: {u}!', h_w0:'Forests stop your cats, but give +50% DEF.', h_w1:'Deep snow stops your cats, but gives +50% DEF.', h_w2:'Lava blocks the way. Plan your path!',
+  clan0:'Marmalade', clan1:'Bluepaw', clan2:'Shadow', clan3:'Snowball', you:'You' },
+ fr:{ play:'CAMPAGNE', quick:'Partie rapide', cont:'▶ Continuer', upgrades:'Améliorations royales', settings:'Options',
+  tagline:'Clans de chats. Petits châteaux. Grands plans.',
+  how:'Déplace tes chats sur les hexagones. Prends des châteaux 🏰 pour gagner 🐟 et 🧶 à chaque tour. Entraîne plus de chats. Prends tous les châteaux ennemis pour gagner!',
+  worlds:'Campagne', w0:'Prairie', w1:'Pics enneigés', w2:'Volcan', level:'Niveau',
+  qmap:'Taille de la carte', small:'Petite', medium:'Moyenne', rivals:'Clans rivaux', ai:'IA', easy:'Facile', normal:'Normal', hard:'Difficile', start:'COMMENCER',
+  turn:'Tour', endTurn:'FIN DU TOUR ▶', thinking:'{c} réfléchit…', yourTurn:'À toi de jouer!',
+  tapHint:'Touche un chat 🐱 ou ton château 🏰',
+  kitten:'Chaton éclaireur', warrior:'Chat guerrier', archer:'Chat archer', chonk:'Gros Chonk',
+  d_kitten:'Rapide. Se faufile entre les ennemis.', d_warrior:'Bon combattant.', d_archer:'Frappe à 2 cases.', d_chonk:'Tank lent. Prend les châteaux tout de suite!',
+  hp:'PV', atk:'ATQ', def:'DÉF', mv:'DÉPL', rng:'PORTÉE',
+  castle:'Château', lv:'Niv', income:'+{f}🐟 +{y}🧶 / tour', upgrade:'Améliorer', maxLvl:'Niveau max',
+  occupied:'Déplace le chat pour entraîner ici.', cap:'Trop de chats! Prends plus de châteaux.', poor:'Pas assez de 🐟 / 🧶', locked:'Verrouillé',
+  enemyCastle:'Château de {c}', neutralCastle:'Château libre. Va le prendre!', capturing:'Prise en cours… reste 1 tour!',
+  pond:'Étang: +2🐟 à chaque tour. Marche dessus!', bush:'Buisson de laine: +2🧶 à chaque tour. Marche dessus!', yours:'À toi ✓',
+  done:'Fini pour ce tour', canMove:'Touche une case lumineuse pour bouger.', canAtk:'Touche un ennemi rouge pour attaquer!',
+  captured:'Château pris! 🏰', defeated:'{c} est vaincu!', lostCastle:'Tu as perdu un château!',
+  win:'Victoire!', lose:'Défaite…', loseSub:'Ton clan a perdu tous ses châteaux.', turnsUsed:'Gagné en {n} tours', earned:'Or',
+  doubleGold:'📺 Or x2', next:'Suivant ▶', retry:'↻ Rejouer', map:'Carte', menu:'Menu', allDone:'Tu as fini toute la campagne! 👑',
+  paused:'Pause', resume:'Reprendre', restart:'Recommencer', quit:'Quitter',
+  undoQ:'Annuler tout ce tour?', undoSub:'Tes chats retournent où ils étaient au début de ce tour.', undoAd:'📺 Pub pour annuler', undoFree:'↶ Annuler', undone:'Tour annulé ↶', cancel:'Retour', noUndo:'Rien à annuler pour le moment.',
+  u_fish:'Pêcheries', ud_fish:'+1🐟 par château à chaque tour', u_yarn:'Rouet', ud_yarn:'+1🧶 à chaque tour',
+  u_fur:'Fourrure épaisse', ud_fur:'+1 PV pour tous tes chats', u_treasury:'Trésor royal', ud_treasury:'+3🐟 au début d\'une partie',
+  buy:'Acheter', max:'MAX',
+  pack:'Pack royal — 2,99 $', packDesc:'+300🪙, annuler sans pub, or double pour toujours, une couronne dorée pour ton clan. Achat unique.', packOwned:'Pack royal acheté ✓',
+  adPlaying:'Pub test en cours…', storeNA:'Les vrais paiements marchent dans l\'app Android avec Google Play.', storeLoading:'La boutique charge encore. Réessaie dans un moment.', storeErr:'Erreur de la boutique. Réessaie.', demoBuy:'Démo: gratuit', close:'Fermer', restore:'Restaurer les achats', restoring:'Vérification de tes achats…', thanks:'Merci!',
+  sound:'Son', language:'Langue', aiSpeed:'Vitesse de l\'IA', fast:'Rapide', saver:'Économie de batterie', saverDesc:'Moins d\'effets, téléphone plus frais', on:'OUI', off:'NON',
+  t1:'Touche ton chaton, puis une case lumineuse pour bouger.', t2:'Va sur un château libre 🏰 et restes-y 1 tour pour le prendre.',
+  t3:'Touche ton château pour entraîner des chats avec 🐟 et 🧶.', t4:'Touche un ennemi rouge pour attaquer. Prends TOUS leurs châteaux!',
+  t5:'Les étangs et les buissons de laine rapportent plus à chaque tour. Marche dessus!', t6:'Appuie sur FIN DU TOUR quand tes chats ont fini.',
+  newUnit:'Nouveau chat: {u}!', h_w0:'Les forêts arrêtent tes chats, mais donnent +50% DÉF.', h_w1:'La neige profonde arrête tes chats, mais donne +50% DÉF.', h_w2:'La lave bloque le chemin. Planifie ta route!',
+  clan0:'Marmelade', clan1:'Pattebleue', clan2:'Ombre', clan3:'Boule-de-neige', you:'Toi' },
+};
+let lang = 'en';
+const T = (k, vars) => { let s = (L[lang][k] ?? L.en[k] ?? k); if (vars) for (const v in vars) s = s.replace('{'+v+'}', vars[v]); return s; };
+const $ = s => document.querySelector(s);
+function applyI18n(){ document.querySelectorAll('[data-t]').forEach(el => el.textContent = T(el.dataset.t)); document.documentElement.lang = lang; }
+
+/* ===================== SAVE ===================== */
+const SAVE_KEY = 'tinykingdoms_save_v1';
+const DEF = { unlocked:0, stars:{}, gold:0, up:{ fish:0, yarn:0, fur:0, treasury:0 },
+  lang:null, sound:true, saver:false, fastAI:false, pack:false, tut:{}, resume:null,
+  q:{ size:'S', ais:1, diff:1 } };
+let S;
+function load(){
+  try { S = Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }
+  catch(e){ S = JSON.parse(JSON.stringify(DEF)); }
+  S.up = Object.assign({}, DEF.up, S.up || {});
+  S.q = Object.assign({}, DEF.q, S.q || {});
+  S.tut = S.tut || {};
+}
+function save(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e){} }
+
+/* ===================== RANDOM (seeded, so campaign maps are always the same) ===================== */
+function rng(seed){ let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ===================== HEX MATH (pointy-top, odd rows shifted right) ===================== */
+const HW = 24, HH = 26, RS = 20, PAD = 4;      // hex width, height, row step (in canvas pixels)
+const DIRS = [ [[1,0],[0,-1],[-1,-1],[-1,0],[-1,1],[0,1]], [[1,0],[1,-1],[0,-1],[-1,0],[0,1],[1,1]] ];
+function hexXY(c, r){ return [PAD + c*HW + (r&1)*(HW/2) + HW/2, PAD + r*RS + HH/2]; }
+function neighbors(c, r, cols = G.cols, rows = G.rows){ const out = []; for (const [dc,dr] of DIRS[r&1]){ const nc = c+dc, nr = r+dr; if (nc >= 0 && nr >= 0 && nc < cols && nr < rows) out.push([nc,nr]); } return out; }
+function cube(c, r){ const x = c - (r - (r&1)) / 2; return [x, -x - r, r]; }
+function hexDist(c1, r1, c2, r2){ const a = cube(c1,r1), b = cube(c2,r2); return Math.max(Math.abs(a[0]-b[0]), Math.abs(a[1]-b[1]), Math.abs(a[2]-b[2])); }
+function inMap(c, r){ return G && c >= 0 && r >= 0 && c < G.cols && r < G.rows; }
+const HALF = y => y < 6 ? 1 + 2*y : y >= 20 ? 1 + 2*(25 - y) : 12;   // hex scanline half-width
+
+/* ===================== PIXEL SPRITES (drawn once, reused) ===================== */
+function mkSprite(rows, pal, white){
+  const w = Math.max(...rows.map(r => r.length)), h = rows.length;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  rows.forEach((r, j) => { for (let i = 0; i < r.length; i++){
+    const ch = r[i]; if (ch === '.' || !pal[ch]) continue;
+    x.fillStyle = white ? '#ffffff' : pal[ch]; x.fillRect(i, j, 1, 1);
+  }});
+  return c;
+}
+function canvasOf(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; }
+function greyOf(src){
+  const [c, x] = canvasOf(src.width, src.height); x.drawImage(src, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < d.data.length; i += 4){ const g = (d.data[i]*.3 + d.data[i+1]*.59 + d.data[i+2]*.11) * .7 + 20; d.data[i] = d.data[i+1] = g; d.data[i+2] = g + 14; }
+  x.putImageData(d, 0, 0); return c;
+}
+function whiteOf(src){
+  const [c, x] = canvasOf(src.width, src.height); x.drawImage(src, 0, 0);
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); return c;
+}
+function bigURL(spr, scale){
+  const [c, x] = canvasOf(spr.width * scale, spr.height * scale);
+  x.drawImage(spr, 0, 0, c.width, c.height); return c.toDataURL();
+}
+
+const CAT_BODY   = ['.o......o.','opo....opo','obboooobbo','obbsbbsbbo','obebbbbebo','obbbppbbbo','obblllbbbo','.obbbbbbo.','.obo..obo.'];
+const KIT_BODY   = ['o......o','obo..obo','obbbbbbo','obebbebo','obbppbbo','.obllbo.','.obbbbo.','.o.oo.o.'];
+const CHONK_BODY = ['.o........o.','obo......obo','obboooooobbo','obbbsbbsbbbo','obbebbbbebbo','obbbbppbbbbo','obbllllllbbo','obllllllllbo','obllllllllbo','.obbbbbbbbo.','.oo.o..o.oo.'];
+const SWORD = ['..w','..w','..w','..w','.ggg','..h'];
+const BOW   = ['.hh','h.s','h.s','h.s','h.s','.hh'];
+const HELM  = ['..oooooo..','.ommmmmmo.'];
+const CROWN = ['y.y.y','yyyyy','yrygy'];
+const ACC_PAL = { w:'#e8eef5', g:'#ffd166', h:'#7f5539', s:'#ffffff', o:'#2b2b38', m:'#b8c2d6', y:'#ffd166', r:'#e63946' };
+const CLANS = [
+  { flag:'#e63946', pal:{ o:'#3b2418', b:'#f39c4a', s:'#c46a22', e:'#1b1b1b', p:'#ff8fab' } },
+  { flag:'#3a86ff', pal:{ o:'#1f2a3a', b:'#9fb3cf', s:'#6b7f9e', e:'#ffd166', p:'#ff8fab' } },
+  { flag:'#b388ff', pal:{ o:'#14101c', b:'#6a5f86', s:'#4a4163', e:'#7bd389', p:'#ff8fab' } },
+  { flag:'#2ecc71', pal:{ o:'#4a4a5a', b:'#f4f1ea', s:'#f39c4a', e:'#1b1b1b', p:'#ff8fab' } },
+];
+const NEUTRAL_FLAG = '#d6d6d6';
+
+// One unit sprite = cat body + clan collar color + gear.
+function unitSprite(kind, clan){
+  const pal = Object.assign({}, CLANS[clan].pal, { l:CLANS[clan].flag });
+  if (kind === 'kitten'){ const b = mkSprite(KIT_BODY, pal); const [c, x] = canvasOf(12, 11); x.drawImage(b, 2, 3); return c; }
+  if (kind === 'chonk'){ const b = mkSprite(CHONK_BODY, pal); const [c, x] = canvasOf(14, 13); x.drawImage(b, 1, 2); x.drawImage(mkSprite(HELM, ACC_PAL), 2, 0); return c; }
+  const b = mkSprite(CAT_BODY, pal); const [c, x] = canvasOf(14, 12);
+  x.drawImage(b, 1, 3);
+  x.drawImage(mkSprite(kind === 'warrior' ? SWORD : BOW, ACC_PAL), 10, 4);
+  return c;
+}
+const CASTLE_ROWS = ['..f.........f..','..ff........ff.','..p.........p..','.o.o.o...o.o.o.','.ooooo...ooooo.','.owwwo.o.owwwo.','.owwwooooowwwo.','.owdwwwwwwwdwo.','.owwwwwwwwwwwo.','.owwwwoooowwwo.','.owwwodddowwwo.','.owwwodddowwwo.','.ooooooooooooo.'];
+const POND_ROWS = ['..oooooo..','.owwwwwwo.','owwfwwwwwo','owffffwlwo','owwfwwwwwo','.owwwwwwo.','..oooooo..'];
+const BUSH_ROWS = ['..oooo..','.oppppo.','opplpppo','oplppplo','opplpppo','oppplppo','.oppppo.','..oooo.l'];
+const TREE_ROWS = ['..g..','.ggg.','..g..','.ggg.','ggggg','..t..'];
+const ROCK_ROWS = ['..ooo...','.ollgo..','olgggoo.','oggggggo','.oooooo.'];
+const DEAD_ROWS = ['t.t.t','.ttt.','..t..','..t..','..t..'];
+
+const WORLD_PAL = [
+  { plain:['#8cc46a','#7fb95e','#97cc76'], edge:'#5e8f45', water:['#4cc9f0','#7dd8f5'], wedge:'#2f8fb5',
+    tree:{g:'#2d6a4f',t:'#7f5539'}, rock:{o:'#3d3d4a',g:'#9aa0ad',l:'#c9ced8'} },
+  { plain:['#eef4fb','#e2ecf7','#f6f9fd'], edge:'#a9bfd6', water:['#9ad1f0','#c8e8f8'], wedge:'#6ea7c8',
+    tree:{g:'#3d6b5a',t:'#6b4a2a', s:'#ffffff'}, rock:{o:'#3d4a5a',g:'#8aa0b8',l:'#dbe7f3'} },
+  { plain:['#6b5a5a','#625252','#756363'], edge:'#3e3232', water:['#ff6b35','#ffd166'], wedge:'#c0392b',
+    tree:{t:'#2b2323'}, rock:{o:'#1b1515',g:'#4a3e3e',l:'#7a6868'} },
+];
+
+const SPR = { units:{}, unitsGrey:{}, unitsWhite:{}, castles:{}, tiles:[], hex:{} };
+function buildSprites(){
+  for (let cl = 0; cl < 4; cl++) for (const k of UNIT_ORDER){
+    const s = unitSprite(k, cl); SPR.units[k+cl] = s; SPR.unitsGrey[k+cl] = greyOf(s); SPR.unitsWhite[k+cl] = whiteOf(s);
+  }
+  for (let cl = -1; cl < 4; cl++){
+    SPR.castles[cl] = mkSprite(CASTLE_ROWS, { o:'#2b2140', w:'#d8cfe8', d:'#5a4a7a', p:'#3b2418', f: cl < 0 ? NEUTRAL_FLAG : CLANS[cl].flag });
+  }
+  SPR.pond = mkSprite(POND_ROWS, { o:'#1d3557', w:'#4cc9f0', f:'#ff8c42', l:'#d6f0ff' });
+  SPR.bush = mkSprite(BUSH_ROWS, { o:'#b85a75', p:'#ff8fab', l:'#ffd1dc' });
+  SPR.crown = mkSprite(CROWN, ACC_PAL);
+  // highlight hexes
+  SPR.hex.move = hexOverlay('rgba(255,255,255,.32)', 'rgba(255,255,255,.85)');
+  SPR.hex.atk  = hexOverlay('rgba(255,80,80,.35)', '#ff4d4d');
+  SPR.hex.sel  = hexOverlay('rgba(255,209,102,.25)', '#ffd166');
+  SPR.hex.mine = hexOverlay('rgba(0,0,0,0)', 'rgba(255,255,255,.18)');
+}
+function hexOverlay(fill, edge){
+  const [c, x] = canvasOf(HW, HH);
+  for (let y = 0; y < HH; y++){ const h = HALF(y), x0 = 12 - h, x1 = 12 + h;
+    x.fillStyle = fill; x.fillRect(x0, y, x1 - x0, 1);
+    x.fillStyle = edge;
+    if (y === 0 || y === HH-1) x.fillRect(x0, y, x1 - x0, 1);
+    else if (y < 6 || y >= 20){ x.fillRect(x0, y, 2, 1); x.fillRect(x1 - 2, y, 2, 1); }
+    else { x.fillRect(x0, y, 1, 1); x.fillRect(x1 - 1, y, 1, 1); }
+  }
+  return c;
+}
+// Terrain: 0 plain, 1 rough (forest/deep snow/ash), 2 water/ice/lava (blocked), 3 rock (blocked)
+function tileSprite(world, kind, variant){
+  const P = WORLD_PAL[world], R = rng(world*1000 + kind*100 + variant*7 + 1);
+  const [c, x] = canvasOf(HW, HH);
+  const base = kind === 2 ? P.water : P.plain, edge = kind === 2 ? P.wedge : P.edge;
+  for (let y = 0; y < HH; y++){ const h = HALF(y), x0 = 12 - h, x1 = 12 + h;
+    for (let i = x0; i < x1; i++){
+      let col = base[0]; const n = R();
+      if (n < .12) col = base[1]; else if (n > .94 && base[2]) col = base[2];
+      const isEdge = i === x0 || i === x1-1 || ((y < 6 || y >= 20) && (i < x0+2 || i >= x1-2)) || y >= HH-2;
+      x.fillStyle = isEdge ? edge : col; x.fillRect(i, y, 1, 1);
+    }
+  }
+  if (kind === 2){ // waves / ice cracks / lava bubbles
+    x.fillStyle = base[1];
+    for (let k = 0; k < 3; k++){ const wx = 5 + Math.floor(R()*12), wy = 7 + k*5; x.fillRect(wx, wy, 4, 1); x.fillRect(wx+1, wy-1, 2, 1); }
+  }
+  if (kind === 1){
+    const spr = world === 2 ? mkSprite(DEAD_ROWS, P.tree) : mkSprite(world === 1 ? TREE_ROWS.map((r,i)=> i===1||i===3 ? r.replace(/g/g,'s').replace('s','g') : r) : TREE_ROWS, P.tree);
+    const spots = [[4,5],[13,7],[8,12]];
+    spots.forEach(([tx,ty], i) => { if (i < 2 || variant !== 1) x.drawImage(spr, tx + Math.floor(R()*2), ty); });
+  }
+  if (kind === 3){ const rk = mkSprite(ROCK_ROWS, P.rock); x.drawImage(rk, 8, 9); x.drawImage(rk, 4, 13); }
+  return c;
+}
+function buildTiles(world){
+  SPR.tiles = [];
+  for (let k = 0; k < 4; k++){ SPR.tiles[k] = []; for (let v = 0; v < 3; v++) SPR.tiles[k][v] = tileSprite(world, k, v); }
+}
+
+/* ===================== MAP GENERATION ===================== */
+const ROUGH = 1, BLOCK_WATER = 2, BLOCK_ROCK = 3;
+const passable = t => t === 0 || t === 1;
+function capitalSpots(cols, rows, n){
+  const mid = Math.floor(cols/2);
+  if (n === 2) return [[mid-1+((rows-2)&1 ? 0:0), rows-2], [mid, 1]];
+  if (n === 3) return [[mid, rows-2], [1, 1], [cols-2, 1]];
+  return [[1, rows-2], [cols-2, 1], [1, 1], [cols-2, rows-2]];
+}
+function genMap(seed, cols, rows, nClans, nNeutral, world){
+  return genMapTry(seed, cols, rows, nClans, nNeutral, true) || genMapTry(seed, cols, rows, nClans, nNeutral, false) || genMapTry(seed, cols, rows, nClans, Math.max(1, nNeutral - 2), false);
+}
+function genMapTry(seed, cols, rows, nClans, nNeutral, strict){
+  for (let tries = 0; tries < 80; tries++){
+    const R = rng(seed + tries * 7919);
+    const tiles = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) tiles.push({ t:0, v:Math.floor(R()*3) });
+    const at = (c, r) => tiles[r*cols + c];
+    // blobs of water/lava and rocks, then scattered rough
+    const blobs = 1 + Math.floor(R()*2) + (cols > 7 ? 1 : 0);
+    for (let b = 0; b < blobs; b++){
+      let c = 1 + Math.floor(R()*(cols-2)), r = 2 + Math.floor(R()*(rows-4));
+      const len = 2 + Math.floor(R()*3), kind = R() < .65 ? BLOCK_WATER : BLOCK_ROCK;
+      for (let i = 0; i < len; i++){ at(c, r).t = kind; const n = neighbors(c, r, cols, rows); const p = n[Math.floor(R()*n.length)]; c = p[0]; r = p[1]; }
+    }
+    tiles.forEach(t => { if (t.t === 0 && R() < 0.2) t.t = ROUGH; });
+    // castles
+    const castles = [];
+    capitalSpots(cols, rows, nClans).forEach(([c, r], i) => castles.push({ c, r, owner:i, lvl:CONFIG.CAPITAL_LVL, capital:true, cap:null }));
+    let guard = 0;
+    while (castles.length < nClans + nNeutral && guard++ < 400){
+      const c = Math.floor(R()*cols), r = 1 + Math.floor(R()*(rows-2));
+      if (castles.some(k => hexDist(k.c, k.r, c, r) < 3)) continue;
+      castles.push({ c, r, owner:-1, lvl:1, capital:false, cap:null });
+    }
+    if (castles.length < nClans + nNeutral) continue;
+    // clear around castles
+    castles.forEach(k => { at(k.c, k.r).t = 0; if (k.capital) neighbors(k.c, k.r, cols, rows).forEach(([c,r]) => { if (!passable(at(c,r).t)) at(c,r).t = 0; }); });
+    // resources: ponds + bushes
+    const res = []; const nRes = Math.round((cols*rows) / 13);
+    guard = 0;
+    while (res.length < nRes && guard++ < 400){
+      const c = Math.floor(R()*cols), r = Math.floor(R()*rows);
+      if (at(c,r).t !== 0) continue;
+      if (castles.some(k => k.c === c && k.r === r) || res.some(k => hexDist(k.c, k.r, c, r) < 2)) continue;
+      res.push({ c, r, kind: res.length % 2 ? 'bush' : 'pond', owner:-1 });
+    }
+    // every castle must be reachable from the player's castle
+    const seen = new Set([castles[0].r*cols + castles[0].c]); const q = [[castles[0].c, castles[0].r]];
+    while (q.length){ const [c, r] = q.shift(); for (const [nc, nr] of DIRS[r&1].map(([a,b]) => [c+a, r+b])){
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue; const k = nr*cols + nc;
+      if (seen.has(k) || !passable(at(nc,nr).t)) continue; seen.add(k); q.push([nc, nr]); } }
+    if (!castles.every(k => seen.has(k.r*cols + k.c))) continue;
+    // fairness: every clan has at least one free castle that is closest to them
+    if (strict && nNeutral >= nClans){
+      const near = new Array(nClans).fill(0);
+      castles.filter(k => !k.capital).forEach(k => {
+        let best = 99, who = -1, tie = false;
+        for (let i = 0; i < nClans; i++){ const d = hexDist(k.c, k.r, castles[i].c, castles[i].r); if (d < best){ best = d; who = i; tie = false; } else if (d === best) tie = true; }
+        if (!tie) near[who]++;
+      });
+      if (near.some(n => n === 0)) continue;
+    }
+    return { tiles, castles, res };
+  }
+  return null;
+}
+
+/* ===================== SOUND (tiny synth, no files) ===================== */
+let actx = null, lastSnd = 0;
+function snd(freq, dur, type='square', vol=0.05, slide=0){
+  if (!S.sound) return;
+  const now = performance.now(); if (now - lastSnd < 40) return; lastSnd = now;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.linearRampToValueAtTime(freq + slide, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur);
+  } catch(e){}
+}
+function meow(pitch = 1){
+  if (!S.sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(600*pitch, t);
+    o.frequency.linearRampToValueAtTime(900*pitch, t + .08); o.frequency.linearRampToValueAtTime(520*pitch, t + .25);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.05, t + .04); g.gain.exponentialRampToValueAtTime(.001, t + .28);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + .3);
+  } catch(e){}
+}
+function jingle(notes){ notes.forEach((f,i) => setTimeout(() => { lastSnd = 0; snd(f, .14, 'square', .05); }, i*110)); }
+
+/* ===================== MONEY: rewarded ads (AdMob) + pack (Google Play) =====================
+   In a browser: a pretend 1.5s ad, and a "Demo" button gives the pack.
+   In the Android app the real plugins take over automatically:
+     @capacitor-community/admob → rewarded ads · cordova-plugin-purchase → Google Play
+   BEFORE RELEASE: put your real AdMob rewarded ID below, set TESTING and DEMO_BUY to false.
+   Ads are ALWAYS the player's choice. Nothing plays on its own. */
+const MONEY = {
+  TESTING: true,
+  DEMO_BUY: true,
+  REWARDED_ID: 'ca-app-pub-3940256099942544/5224354917', // Google's TEST rewarded ID — replace with yours
+  PACK_SKU: 'tinykingdoms_pack',
+};
+const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
+const AdMobP = () => isNative() && window.Capacitor.Plugins ? Capacitor.Plugins.AdMob : null;
+let adBusy = false;
+function showRewardedAd(onReward, onDone){
+  if (adBusy) return;
+  adBusy = true;
+  const fin = ok => { adBusy = false; if (ok) onReward(); if (onDone) onDone(); };
+  if (AdMobP()){ nativeAd().then(fin).catch(() => fin(false)); return; }
+  $('#adOv').classList.add('on');
+  setTimeout(() => { $('#adOv').classList.remove('on'); fin(true); }, 1500);
+}
+function nativeAd(){
+  const A = AdMobP();
+  return new Promise(async res => {
+    let earned = false, finished = false; const hs = [];
+    const finish = () => { if (finished) return; finished = true; hs.forEach(h => { try { h.remove(); } catch(e){} }); res(earned); };
+    try {
+      hs.push(await A.addListener('onRewardedVideoAdReward', () => { earned = true; }));
+      hs.push(await A.addListener('onRewardedVideoAdDismissed', () => setTimeout(finish, 250)));
+      hs.push(await A.addListener('onRewardedVideoAdFailedToShow', finish));
+      await A.prepareRewardVideoAd({ adId: MONEY.REWARDED_ID, isTesting: MONEY.TESTING });
+      const item = await A.showRewardVideoAd();
+      if (item && item.amount !== undefined) earned = true;
+      setTimeout(finish, 600);
+    } catch(e){ finish(); }
+  });
+}
+async function adsInit(){ const A = AdMobP(); if (!A) return; try { await A.initialize({ initializeForTesting: MONEY.TESTING }); } catch(e){} }
+
+let iapReady = false;
+const iapStore = () => window.CdvPurchase && CdvPurchase.store;
+function iapInit(){
+  const C = window.CdvPurchase; if (!C || iapReady) return;
+  const { store, ProductType, Platform } = C; iapReady = true;
+  store.register([{ id: MONEY.PACK_SKU, type: ProductType.NON_CONSUMABLE, platform: Platform.GOOGLE_PLAY }]);
+  store.when().approved(tx => { (tx.products || []).forEach(it => { if (it.id === MONEY.PACK_SKU) grantPack(); }); tx.finish(); });
+  store.error(e => { if (e && e.code !== C.ErrorCode.PAYMENT_CANCELLED) toastMenu(T('storeErr')); });
+  store.initialize([Platform.GOOGLE_PLAY]);
+}
+document.addEventListener('deviceready', iapInit, false);
+function buyPack(){
+  const st = iapStore();
+  if (st){ const p = st.get(MONEY.PACK_SKU), o = p && p.getOffer(); if (!o){ toastMenu(T('storeLoading')); return; } o.order(); return; }
+  const btns = [[T('close'), 'btn alt', hideOv]];
+  if (MONEY.DEMO_BUY) btns.unshift([T('demoBuy'), 'btn gold', () => { hideOv(); grantPack(); }]);
+  showOv(`<h3>${T('pack')}</h3><p>${T('storeNA')}</p>`, btns);
+}
+function restorePurchases(){
+  const st = iapStore();
+  if (st && st.restorePurchases){ st.restorePurchases(); toastMenu(T('restoring')); }
+  else toastMenu(T('storeNA'));
+}
+function grantPack(){
+  if (S.pack) return;
+  S.pack = true; S.gold += 300; save(); jingle([523,659,784,1047]);
+  if ($('#sUp').classList.contains('on')) renderUp();
+  if (G) requestDraw();
+  showOv(`<h3>👑 ${T('thanks')}</h3><p>${T('packDesc')}</p>`, [['OK','btn',hideOv]]);
+}
+
+/* ===================== GAME STATE ===================== */
+const cv = $('#cv'), ctx = cv.getContext('2d', { alpha:false });
+let G = null, bg = null, sel = null, selTile = null, reach = null, targets = [];
+let anims = [], floats = [], parts = [], shake = 0, rafId = 0, lastT = 0, busy = false;
+
+const clanName = i => T('clan' + i);
+const castlesOf = cl => G.castles.filter(k => k.owner === cl);
+const unitsOf = cl => G.units.filter(u => u.clan === cl);
+const unitAt = (c, r) => G.units.find(u => u.c === c && u.r === r);
+const castleAt = (c, r) => G.castles.find(k => k.c === c && k.r === r);
+const resAt = (c, r) => G.res.find(k => k.c === c && k.r === r);
+const tileAt = (c, r) => G.tiles[r*G.cols + c];
+const unitCap = cl => CONFIG.UNIT_CAP_BASE + CONFIG.UNIT_CAP_PER_CASTLE * castlesOf(cl).length;
+const unitOk = k => G.mode === 'quick' || G.lvl >= UNLOCK[k];
+const isAI = cl => cl !== 0 || window.TK_AUTOPLAY;
+
+function income(cl){
+  let f = 0, y = 0;
+  castlesOf(cl).forEach(k => { f += CONFIG.CASTLE_FISH[k.lvl-1]; y += CONFIG.CASTLE_YARN[k.lvl-1]; if (cl === 0) f += S.up.fish; });
+  G.res.forEach(r => { if (r.owner === cl){ if (r.kind === 'pond') f += CONFIG.POND_FISH; else y += CONFIG.BUSH_YARN; } });
+  if (cl === 0) y += S.up.yarn;
+  else { const m = lerp3(CONFIG.AI_INCOME, G.diff); f *= m; y *= m; }
+  return [f, y];
+}
+const dOf = cl => (cl === 0 && window.TK_PDIFF != null) ? window.TK_PDIFF : G.diff;   // test hook
+function lerp3(arr, d){ const i = Math.min(1, Math.floor(d)), f = Math.min(1, d - i); return arr[i] + (arr[i+1] - arr[i]) * f; }
+
+function newMatch(opts){
+  // opts: { mode, lvl, size, ais, diff, seed, world }
+  const sz = SIZES[opts.size], nClans = opts.ais + 1;
+  const map = genMap(opts.seed, sz.cols, sz.rows, nClans, opts.neutral, opts.world);
+  G = { mode:opts.mode, lvl:opts.lvl, world:opts.world, size:opts.size, cols:sz.cols, rows:sz.rows, diff:opts.diff, seed:opts.seed, ais:opts.ais,
+    tiles:map.tiles, castles:map.castles, res:map.res, units:[], nextId:1, turn:1, cur:0, over:false, bonus:false,
+    clans: [] };
+  for (let i = 0; i < nClans; i++){
+    G.clans.push({ alive:true, fish: CONFIG.START_FISH + (i === 0 ? S.up.treasury*3 : 0), yarn: CONFIG.START_YARN });
+    const cap = G.castles[i];
+    // each clan starts with a kitten next to its castle
+    const spot = neighbors(cap.c, cap.r).find(([c,r]) => passable(tileAt(c,r).t) && !castleAt(c,r) && !unitAt(c,r));
+    if (spot) spawn('kitten', i, spot[0], spot[1], false);
+  }
+  return G;
+}
+function spawn(kind, clan, c, r, fresh){
+  const U = UNITS[kind], mhp = U.hp + (clan === 0 ? S.up.fur : 0);
+  const u = { id:G.nextId++, k:kind, clan, c, r, hp:mhp, mhp, moved:fresh, acted:fresh, fresh, rested:false };
+  G.units.push(u); return u;
+}
+
+/* ---------- movement (Polytopia-style: rough ground and enemy zones stop you) ---------- */
+function enemyNear(c, r, clan){ return neighbors(c, r).some(([nc, nr]) => { const u = unitAt(nc, nr); return u && u.clan !== clan; }); }
+function computeReach(u){
+  const out = new Map(); const best = new Map(); const key = (c, r) => r*G.cols + c;
+  best.set(key(u.c, u.r), UNITS[u.k].move);
+  const q = [[u.c, u.r, UNITS[u.k].move, null]];
+  while (q.length){
+    q.sort((a, b) => b[2] - a[2]);
+    const [c, r, mp] = q.shift();
+    if (mp <= 0) continue;
+    for (const [nc, nr] of neighbors(c, r)){
+      const t = tileAt(nc, nr).t; if (!passable(t)) continue;
+      const o = unitAt(nc, nr); if (o && o.clan !== u.clan) continue;
+      let left = mp - 1;
+      if (t === ROUGH) left = 0;
+      if (!UNITS[u.k].sneaky && enemyNear(nc, nr, u.clan)) left = 0;
+      const k = key(nc, nr);
+      if (best.has(k) && best.get(k) >= left) continue;
+      best.set(k, left);
+      const prevPath = (c === u.c && r === u.r) ? [] : (out.get(key(c, r)) || { path:[] }).path;
+      const path = prevPath.concat([[nc, nr]]);
+      if (!o) out.set(k, { c:nc, r:nr, path });
+      else if (!out.has(k)) out.set(k, { c:nc, r:nr, path, pass:true });   // can walk through friends, not stop
+      q.push([nc, nr, left]);
+    }
+  }
+  for (const [k, v] of out) if (v.pass) out.delete(k);
+  return out;
+}
+function targetsFrom(u, c, r){
+  const rng = UNITS[u.k].range;
+  return G.units.filter(e => e.clan !== u.clan && hexDist(c, r, e.c, e.r) <= rng);
+}
+
+/* ---------- combat (attack vs defense, like Polytopia) ---------- */
+function defBonus(d){
+  const k = castleAt(d.c, d.r);
+  if (k && k.owner === d.clan) return CONFIG.CASTLE_DEF + CONFIG.CASTLE_DEF_PER_LVL * (k.lvl - 1);
+  return tileAt(d.c, d.r).t === ROUGH ? CONFIG.ROUGH_DEF : 1;
+}
+function calcFight(a, d, ac = a.c, ar = a.r){
+  const A = UNITS[a.k], D = UNITS[d.k], db = defBonus(d);
+  const af = A.atk * (a.hp / a.mhp), df = D.def * (d.hp / d.mhp) * db;
+  const dmg = Math.max(1, Math.round(af / (af + df) * A.atk * CONFIG.DMG_MUL));
+  const left = d.hp - dmg; let counter = 0;
+  if (left > 0 && hexDist(ac, ar, d.c, d.r) <= D.range){
+    const df2 = D.def * (left / d.mhp) * db;
+    counter = Math.max(1, Math.round(df2 / (af + df2) * D.def * CONFIG.DMG_MUL));
+  }
+  return { dmg, counter, kill: left <= 0, dies: counter >= a.hp };
+}
+
+/* ===================== ANIMATION + DRAWING (only runs while something moves) ===================== */
+function requestDraw(){ if (!rafId) rafId = requestAnimationFrame(frame); }
+function frame(now){
+  rafId = 0;
+  const active = anims.length || floats.length || parts.length || shake > 0;
+  if (active){
+    const minDt = 1000 / (S.saver ? CONFIG.SAVER_FPS : CONFIG.FPS);
+    if (now - lastT < minDt - 2){ rafId = requestAnimationFrame(frame); return; }
+  }
+  const dt = Math.min(0.1, (now - (lastT || now)) / 1000); lastT = now;
+  update(dt); draw();
+  if (anims.length || floats.length || parts.length || shake > 0) rafId = requestAnimationFrame(frame);
+  else lastT = 0;
+}
+function update(dt){
+  for (let i = anims.length - 1; i >= 0; i--){ const a = anims[i]; a.t += dt; const f = Math.min(1, a.t / a.dur); a.step(f); if (f >= 1){ anims.splice(i, 1); a.done(); } }
+  for (let i = floats.length - 1; i >= 0; i--){ const f = floats[i]; f.t += dt; f.y -= dt * 14; if (f.t > f.life) floats.splice(i, 1); }
+  for (let i = parts.length - 1; i >= 0; i--){ const p = parts[i]; p.t += dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 60*dt; if (p.t > p.life) parts.splice(i, 1); }
+  if (shake > 0) shake = Math.max(0, shake - dt * 18);
+}
+function anim(dur, step){ return new Promise(done => { anims.push({ t:0, dur, step, done }); requestDraw(); }); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function floatText(c, r, txt, color){ const [x, y] = hexXY(c, r); floats.push({ x, y:y-8, txt, color, t:0, life:1.1 }); requestDraw(); }
+function burst(c, r, color, n = 10){
+  const max = S.saver ? CONFIG.SAVER_PARTICLES : CONFIG.MAX_PARTICLES; const [x, y] = hexXY(c, r);
+  for (let i = 0; i < n && parts.length < max; i++){ const a = Math.random()*Math.PI*2, s = 20 + Math.random()*40;
+    parts.push({ x, y:y-2, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 30, t:0, life:.45 + Math.random()*.3, color }); }
+  requestDraw();
+}
+function doShake(n){ if (!S.saver){ shake = n; requestDraw(); } }
+
+async function animMove(u, path){
+  for (const [c, r] of path){
+    const [x0, y0] = hexXY(u.c, u.r), [x1, y1] = hexXY(c, r);
+    await anim(CONFIG.MOVE_STEP_MS / 1000, f => { u.px = x0 + (x1-x0)*f; u.py = y0 + (y1-y0)*f - Math.sin(f*Math.PI)*3; });
+    u.c = c; u.r = r; u.px = u.py = undefined;
+  }
+  snd(330, .05, 'triangle', .04);
+}
+async function animBump(a, d){
+  const [x0, y0] = hexXY(a.c, a.r), [x1, y1] = hexXY(d.c, d.r);
+  const ranged = hexDist(a.c, a.r, d.c, d.r) > 1;
+  if (ranged){ // arrow flies
+    const arrow = { x:x0, y:y0 }; G.arrow = arrow;
+    await anim(.22, f => { arrow.x = x0 + (x1-x0)*f; arrow.y = y0 + (y1-y0)*f - Math.sin(f*Math.PI)*10; });
+    G.arrow = null;
+  } else {
+    await anim(.12, f => { const k = Math.sin(f*Math.PI) * .45; a.px = x0 + (x1-x0)*k; a.py = y0 + (y1-y0)*k; });
+    a.px = a.py = undefined;
+  }
+}
+
+function draw(){
+  if (!G || !bg) return;
+  const sx = shake > 0 ? Math.round((Math.random()-.5)*shake) : 0, sy = shake > 0 ? Math.round((Math.random()-.5)*shake) : 0;
+  ctx.fillStyle = '#2b2140'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.save(); ctx.translate(sx, sy);
+  ctx.drawImage(bg, 0, 0);
+  // highlights
+  if (sel){
+    const [x, y] = hexXY(sel.c, sel.r); ctx.drawImage(SPR.hex.sel, x-12, y-13);
+    if (reach) for (const v of reach.values()){ const [hx, hy] = hexXY(v.c, v.r); ctx.drawImage(SPR.hex.move, hx-12, hy-13); }
+    targets.forEach(e => { const [hx, hy] = hexXY(e.c, e.r); ctx.drawImage(SPR.hex.atk, hx-12, hy-13); });
+  } else if (selTile){ const [x, y] = hexXY(selTile.c, selTile.r); ctx.drawImage(SPR.hex.sel, x-12, y-13); }
+  // resources
+  G.res.forEach(rs => {
+    const [x, y] = hexXY(rs.c, rs.r);
+    if (rs.kind === 'pond') ctx.drawImage(SPR.pond, x-5, y-2); else ctx.drawImage(SPR.bush, x-4, y-3);
+    if (rs.owner >= 0){ ctx.fillStyle = '#3b2418'; ctx.fillRect(x+5, y-7, 1, 6); ctx.fillStyle = CLANS[rs.owner].flag; ctx.fillRect(x+6, y-7, 3, 2); }
+  });
+  // castles
+  G.castles.forEach(k => {
+    const [x, y] = hexXY(k.c, k.r);
+    ctx.drawImage(SPR.castles[k.owner], x-7, y-9);
+    for (let i = 1; i < k.lvl; i++){ ctx.fillStyle = '#ffd166'; ctx.fillRect(x-2 + (i-1)*4, y+5, 2, 2); }
+    if (k.capital && k.owner === 0 && S.pack) ctx.drawImage(SPR.crown, x-2, y-12);
+    if (k.cap && (Math.floor(performance.now()/400) % 2 || true)){ ctx.fillStyle = CLANS[k.cap.clan].flag; ctx.fillRect(x+3, y-12, 4, 3); ctx.fillStyle = '#fff'; ctx.fillRect(x+2, y-12, 1, 7); }
+  });
+  // units (back rows first)
+  const us = G.units.slice().sort((a, b) => (a.py ?? hexXY(a.c,a.r)[1]) - (b.py ?? hexXY(b.c,b.r)[1]));
+  for (const u of us){
+    const [hx, hy] = hexXY(u.c, u.r); const x = u.px ?? hx, y = u.py ?? hy;
+    const key = u.k + u.clan, spr = SPR.units[key];
+    const dx = Math.round(x - spr.width/2), dy = Math.round(y + 7 - spr.height);
+    if (sel === u){ const w = SPR.unitsWhite[key]; ctx.drawImage(w, dx-1, dy); ctx.drawImage(w, dx+1, dy); ctx.drawImage(w, dx, dy-1); ctx.drawImage(w, dx, dy+1); }
+    const done = u.clan === G.cur && u.moved && u.acted && G.cur === 0;
+    if (u.flash > 0){ ctx.drawImage(SPR.unitsWhite[key], dx, dy); }
+    else ctx.drawImage(done ? SPR.unitsGrey[key] : spr, dx, dy);
+    // hp bar
+    const f = u.hp / u.mhp; const bw = 10;
+    ctx.fillStyle = '#1b1430'; ctx.fillRect(Math.round(x) - 5, dy + spr.height + 1, bw, 2);
+    ctx.fillStyle = f > .6 ? '#7bd389' : f > .3 ? '#ffd166' : '#ff6b6b'; ctx.fillRect(Math.round(x) - 5, dy + spr.height + 1, Math.max(1, Math.round(bw*f)), 2);
+  }
+  // damage preview on targets
+  if (sel && targets.length){
+    ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+    targets.forEach(e => { const fr = calcFight(sel, e); const [x, y] = hexXY(e.c, e.r);
+      const txt = fr.kill ? '☠' : '-' + fr.dmg;
+      ctx.fillStyle = '#1b1430'; ctx.fillRect(x-7, y-19, 14, 9); ctx.fillStyle = fr.kill ? '#ffd166' : '#ff8f8f'; ctx.fillText(txt, x, y-12); });
+  }
+  if (G.arrow){ ctx.fillStyle = '#fff6e6'; ctx.fillRect(Math.round(G.arrow.x)-1, Math.round(G.arrow.y)-4, 3, 2); }
+  parts.forEach(p => { ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2); });
+  ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+  floats.forEach(f => { ctx.globalAlpha = Math.min(1, (f.life - f.t) * 3); ctx.fillStyle = '#1b1430'; ctx.fillText(f.txt, f.x+1, Math.round(f.y)+1); ctx.fillStyle = f.color; ctx.fillText(f.txt, f.x, Math.round(f.y)); });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+function buildBg(){
+  const W = PAD*2 + G.cols*HW + HW/2, H = PAD*2 + (G.rows-1)*RS + HH;
+  cv.width = W; cv.height = H; ctx.imageSmoothingEnabled = false;
+  buildTiles(G.world);
+  const [c, x] = canvasOf(W, H); x.fillStyle = '#2b2140'; x.fillRect(0, 0, W, H);
+  for (let r = 0; r < G.rows; r++) for (let col = 0; col < G.cols; col++){
+    const t = tileAt(col, r), [hx, hy] = hexXY(col, r); x.drawImage(SPR.tiles[t.t][t.v], hx-12, hy-13);
+  }
+  bg = c; fitCanvas();
+}
+function fitCanvas(){
+  const st = $('#stage'); if (!st.clientWidth) return;
+  const s = Math.min(st.clientWidth / cv.width, st.clientHeight / cv.height);
+  const k = s >= 2 ? Math.floor(s * 2) / 2 : s;
+  cv.style.width = Math.floor(cv.width * k) + 'px'; cv.style.height = Math.floor(cv.height * k) + 'px';
+}
+window.addEventListener('resize', () => { if (G) { fitCanvas(); requestDraw(); } });
+
+/* ===================== TURNS ===================== */
+async function startClanTurn(){
+  if (!G || G.over) return;
+  const cl = G.cur, tok = G;
+  // finish castle captures
+  for (const k of G.castles){
+    if (!k.cap || k.cap.clan !== cl) continue;
+    const u = G.units.find(x => x.id === k.cap.uid);
+    if (u && u.c === k.c && u.r === k.r) await takeCastle(k, cl);
+    else k.cap = null;
+    if (G !== tok || G.over) return;
+  }
+  // income + heal + reset
+  const [f, y] = income(cl); const c = G.clans[cl]; c.fish += f; c.yarn += y;
+  unitsOf(cl).forEach(u => {
+    const k = castleAt(u.c, u.r); let h = 0;
+    if (k && k.owner === cl) h = CONFIG.HEAL_CASTLE; else if (u.rested) h = CONFIG.HEAL_REST;
+    if (h && u.hp < u.mhp){ const before = u.hp; u.hp = Math.min(u.mhp, u.hp + h); if (cl === 0 || true) floatText(u.c, u.r, '+' + (u.hp - before), '#7bd389'); }
+    u.moved = u.acted = u.fresh = false;
+  });
+  hud(true); renderClans();
+  if (isAI(cl)){
+    setPanel('ai');
+    await aiTurn(cl);
+    if (G !== tok || G.over) return;
+    endTurn();
+  } else {
+    busy = false;
+    G.undo = snapshot();
+    S.resume = G.undo; save();
+    if (f >= 1 || y >= 1) castlesOf(0).forEach((k, i) => { if (i === 0) floatText(k.c, k.r, '+' + Math.floor(f) + '🐟', '#ffd166'); });
+    tutorial(); setPanel(); requestDraw(); snd(660, .08, 'triangle', .04);
+  }
+}
+function endTurn(){
+  if (!G || G.over) return;
+  unitsOf(G.cur).forEach(u => { u.rested = !u.moved && !u.acted; });
+  sel = null; selTile = null; reach = null; targets = [];
+  let n = G.cur;
+  do { n = (n + 1) % G.clans.length; if (n === 0) G.turn++; } while (!G.clans[n].alive);
+  G.cur = n;
+  startClanTurn();
+}
+async function takeCastle(k, cl){
+  const prev = k.owner;
+  k.owner = cl; k.cap = null;
+  const [x] = hexXY(k.c, k.r);
+  burst(k.c, k.r, CLANS[cl].flag, 14); doShake(3);
+  if (cl === 0){ toast(T('captured')); jingle([523, 659, 784]); }
+  else if (prev === 0){ toast(T('lostCastle')); snd(220, .3, 'square', .05, -80); }
+  else snd(440, .1, 'square', .03);
+  hud(true); renderClans();
+  checkEliminations();
+  await sleep(150);
+}
+function checkEliminations(){
+  G.clans.forEach((c, i) => {
+    if (!c.alive || castlesOf(i).length) return;
+    c.alive = false;
+    unitsOf(i).forEach(u => burst(u.c, u.r, '#ffffff', 6));
+    G.units = G.units.filter(u => u.clan !== i);
+    G.castles.forEach(k => { if (k.cap && k.cap.clan === i) k.cap = null; });
+    G.res.forEach(r => { if (r.owner === i) r.owner = -1; });
+    if (i !== 0) toast(T('defeated', { c: clanName(i) }));
+  });
+  renderClans();
+  if (!G.clans[0].alive) return gameOver(false);
+  if (G.clans.every((c, i) => i === 0 || !c.alive)) return gameOver(true);
+}
+// After a move: grab resources, start (or finish, for Chonk) a castle capture.
+async function arrive(u){
+  const rs = resAt(u.c, u.r);
+  if (rs && rs.owner !== u.clan){ rs.owner = u.clan; burst(u.c, u.r, rs.kind === 'pond' ? '#4cc9f0' : '#ff8fab', 8); snd(880, .08, 'triangle', .04); }
+  const k = castleAt(u.c, u.r);
+  G.castles.forEach(c => { if (c.cap && c.cap.uid === u.id && c !== k) c.cap = null; });
+  if (k && k.owner !== u.clan){
+    if (UNITS[u.k].fastCapture) await takeCastle(k, u.clan);
+    else { k.cap = { clan:u.clan, uid:u.id }; floatText(u.c, u.r, '🚩', '#ffffff'); }
+  }
+}
+async function doMove(u, dest){
+  busy = true;
+  await animMove(u, dest.path);
+  u.moved = true;
+  if (!G) return;
+  await arrive(u);
+  if (!G || G.over) return;
+  busy = false;
+}
+async function doAttack(a, d){
+  busy = true;
+  const fr = calcFight(a, d);
+  await animBump(a, d);
+  if (!G) return;
+  d.hp -= fr.dmg; a.moved = a.acted = true;
+  floatText(d.c, d.r, '-' + fr.dmg, '#ff6b6b'); d.flash = 1; snd(180, .08, 'square', .06, -60);
+  await anim(.1, () => {}); d.flash = 0;
+  if (d.hp <= 0){
+    burst(d.c, d.r, CLANS[d.clan].flag, 12); doShake(4); meow(d.k === 'kitten' ? 1.3 : d.k === 'chonk' ? .7 : 1);
+    G.units = G.units.filter(x => x !== d);
+    G.castles.forEach(k => { if (k.cap && k.cap.uid === d.id) k.cap = null; });
+    // melee winners step into the empty hex (like Polytopia) — that's how castles fall
+    if (UNITS[a.k].range === 1 && hexDist(a.c, a.r, d.c, d.r) === 1){ await sleep(80); await animMove(a, [[d.c, d.r]]); if (!G) return; await arrive(a); if (!G || G.over) return; }
+  } else if (fr.counter){
+    await sleep(120); await animBump(d, a);
+    a.hp -= fr.counter; floatText(a.c, a.r, '-' + fr.counter, '#ff6b6b'); a.flash = 1; snd(160, .08, 'square', .05, -40);
+    await anim(.1, () => {}); a.flash = 0;
+    if (a.hp <= 0){ burst(a.c, a.r, CLANS[a.clan].flag, 12); doShake(4); meow(1); G.units = G.units.filter(x => x !== a); G.castles.forEach(k => { if (k.cap && k.cap.uid === a.id) k.cap = null; }); }
+  }
+  requestDraw();
+  busy = false;
+}
+function canTrain(cl, k, castle){
+  const U = UNITS[k], c = G.clans[cl];
+  if (!unitOk(k)) return 'lock';
+  if (unitAt(castle.c, castle.r)) return 'occupied';
+  if (unitsOf(cl).length >= unitCap(cl)) return 'cap';
+  if (c.fish < U.cost[0] || c.yarn < U.cost[1]) return 'poor';
+  return '';
+}
+function train(cl, k, castle){
+  const U = UNITS[k], c = G.clans[cl];
+  c.fish -= U.cost[0]; c.yarn -= U.cost[1];
+  const u = spawn(k, cl, castle.c, castle.r, true);
+  burst(castle.c, castle.r, '#ffd166', 8);
+  const [x0, y0] = hexXY(castle.c, castle.r);
+  anim(.25, f => { u.py = y0 + (1 - f) * -10; u.px = x0; }).then(() => { u.px = u.py = undefined; });
+  meow(k === 'kitten' ? 1.3 : k === 'chonk' ? .75 : 1);
+  return u;
+}
+function upgradeCost(k){ return CONFIG.UPGRADE_COST[k.lvl - 1]; }
+function upgrade(cl, k){
+  const cost = upgradeCost(k), c = G.clans[cl];
+  c.fish -= cost[0]; c.yarn -= cost[1]; k.lvl++;
+  burst(k.c, k.r, '#ffd166', 14); jingle([392, 523, 659]);
+}
+
+/* ===================== AI ===================== */
+function aiStep(){ return sleep(S.fastAI || window.TK_FAST ? CONFIG.AI_STEP_FAST : CONFIG.AI_STEP_MS); }
+async function aiTurn(cl){
+  const tok = G;
+  const enemies = () => G.units.filter(e => e.clan !== cl);
+  const order = unitsOf(cl).filter(u => !u.fresh).sort((a, b) => nearestDist(a, enemies()) - nearestDist(b, enemies()));
+  for (const u of order){
+    if (!G.units.includes(u)) continue;
+    await aiUnit(u);
+    if (G !== tok || G.over) return;
+  }
+  await aiTrain(cl);
+}
+function nearestDist(u, list){ let d = 99; list.forEach(e => d = Math.min(d, hexDist(u.c, u.r, e.c, e.r))); return d; }
+function aiScoreAttack(u, e, c, r, careful){
+  const fr = calcFight(u, e, c, r); const cost = UNITS[e.k].cost[0] + UNITS[e.k].cost[1];
+  let v = fr.dmg * 2 + (fr.kill ? 12 + cost : 0) - fr.counter * (0.8 + careful * 0.5) - (fr.dies ? 10 : 0);
+  const k = castleAt(e.c, e.r); if (k && k.cap && k.cap.uid === e.id) v += 14; // stop them taking a castle
+  if (k && k.owner === e.clan) v += fr.kill ? 10 : 3;  // cracking a castle is worth it
+  return v;
+}
+async function aiUnit(u){
+  const cl = u.clan, noise = lerp3(CONFIG.AI_NOISE, dOf(cl));
+  const brave = Math.max(0, G.turn - CONFIG.AI_PUSH_TURN) * 0.08;
+  const careful = Math.max(0, lerp3(CONFIG.AI_CAREFUL, dOf(cl)) - brave);
+  const hereCastle = castleAt(u.c, u.r);
+  const holding = hereCastle && hereCastle.cap && hereCastle.cap.uid === u.id;
+  const enemies = G.units.filter(e => e.clan !== cl);
+  const goals = G.castles.filter(k => k.owner !== cl);
+  const opts = [{ c:u.c, r:u.r, path:[] }].concat(holding ? [] : [...computeReach(u).values()]);
+  let best = null, bestS = -1e9;
+  for (const o of opts){
+    let s = 0;
+    let dGoal = 99; goals.forEach(k => { const d = hexDist(o.c, o.r, k.c, k.r) + (k.owner < 0 ? 0 : 0.5); if (d < dGoal) dGoal = d; });
+    s -= dGoal * (3 + brave * 4);
+    const k = castleAt(o.c, o.r), rs = resAt(o.c, o.r);
+    if (k && k.owner !== cl) s += (k.owner < 0 ? 30 : 40) + (UNITS[u.k].fastCapture ? 12 : 0);
+    if (k && k.owner === cl){
+      const threat = enemies.some(e => hexDist(e.c, e.r, k.c, k.r) <= 2);
+      if (threat) s += 8; else s -= 4;  // guard a threatened castle, otherwise get moving
+      if (u.hp / u.mhp < .5) s += 10;
+    }
+    if (rs && rs.owner !== cl) s += 9;
+    if (o.c === u.c && o.r === u.r && holding) s += 100;
+    let atk = -99;
+    enemies.forEach(e => { if (hexDist(o.c, o.r, e.c, e.r) <= UNITS[u.k].range){ atk = Math.max(atk, aiScoreAttack(u, e, o.c, o.r, careful)); } });
+    if (atk > 0) s += atk;
+    if (careful > 0){
+      let threat = 0;
+      enemies.forEach(e => { if (hexDist(o.c, o.r, e.c, e.r) <= UNITS[e.k].move + UNITS[e.k].range) threat += UNITS[e.k].atk; });
+      const kk = castleAt(o.c, o.r), safe = (kk && kk.owner === cl) || tileAt(o.c, o.r).t === ROUGH;
+      s -= Math.min(14, threat * careful * (1.6 - u.hp / u.mhp) * (safe ? .5 : 1));
+    }
+    s += (Math.random() - .5) * noise * 2;
+    if (s > bestS){ bestS = s; best = o; }
+  }
+  if (best && best.path.length){
+    await doMove(u, best);
+    if (!G || G.over) return;
+    await aiStep();
+  }
+  // attack the best target in range
+  if (!G.units.includes(u)) return;
+  let tgt = null, tv = 0;
+  targetsFrom(u, u.c, u.r).forEach(e => { const v = aiScoreAttack(u, e, u.c, u.r, careful) + (Math.random() - .5) * noise; if (v > tv){ tv = v; tgt = e; } });
+  if (tgt){ await doAttack(u, tgt); if (!G || G.over) return; await aiStep(); }
+}
+async function aiTrain(cl){
+  const c = G.clans[cl], diff = dOf(cl);
+  const enemies = G.units.filter(e => e.clan !== cl);
+  const mine = castlesOf(cl).sort(() => Math.random() - .5);
+  // upgrade the home castle when rich and safe
+  const capped = unitsOf(cl).length >= unitCap(cl);
+  for (const home of mine.slice().sort((a, b) => b.capital - a.capital)){
+    if (home.lvl >= 3 || (diff < 0.5 && !capped)) continue;
+    const cost = upgradeCost(home);
+    if (c.fish >= cost[0] + (capped ? 0 : 6) && c.yarn >= cost[1] && (capped || (unitsOf(cl).length >= mine.length * 1.5 && Math.random() < 0.3 + diff * 0.2))){
+      upgrade(cl, home); await aiStep(); break;
+    }
+  }
+  const neutralsLeft = G.castles.some(k => k.owner < 0);
+  for (const k of mine){
+    if (unitAt(k.c, k.r)) continue;
+    if (unitsOf(cl).length >= unitCap(cl)) break;
+    const near = enemies.length ? Math.min(...enemies.map(e => hexDist(e.c, e.r, k.c, k.r))) : 99;
+    const kittens = unitsOf(cl).filter(u => u.k === 'kitten').length;
+    let pref;
+    if (near <= 3) pref = diff >= 1 ? ['chonk','warrior','archer','kitten'] : ['warrior','archer','kitten'];
+    else if (neutralsLeft && kittens < 2) pref = ['kitten','warrior'];
+    else {
+      const bag = ['warrior','warrior','warrior','archer','archer'].concat(diff >= 1 ? ['archer','chonk','chonk'] : ['chonk']);
+      const first = bag[Math.floor(Math.random() * bag.length)];
+      pref = [first, 'warrior', 'archer', 'kitten'];
+    }
+    const pick = pref.find(t => !canTrain(cl, t, k));
+    if (pick){ train(cl, pick, k); await aiStep(); }
+  }
+}
+
+/* ===================== INPUT ===================== */
+function hexFromPoint(px, py){
+  let best = null, bd = 1e9;
+  for (let r = 0; r < G.rows; r++) for (let c = 0; c < G.cols; c++){
+    const [x, y] = hexXY(c, r); const d = (x-px)*(x-px) + (y-py)*(y-py);
+    if (d < bd){ bd = d; best = [c, r]; }
+  }
+  return bd <= 14*14 ? best : null;
+}
+cv.addEventListener('pointerdown', async e => {
+  if (!G || G.over || busy || G.cur !== 0 || isAI(0)) return;
+  const rect = cv.getBoundingClientRect();
+  const px = (e.clientX - rect.left) * cv.width / rect.width, py = (e.clientY - rect.top) * cv.height / rect.height;
+  const h = hexFromPoint(px, py); if (!h) { clearSel(); return; }
+  const [c, r] = h;
+  const u = unitAt(c, r);
+  // attack?
+  if (sel && targets.includes(u)){
+    const a = sel; clearSel(false);
+    await doAttack(a, u); if (!G || G.over) return;
+    afterAction(a); return;
+  }
+  // move?
+  if (sel && reach){ const dest = [...reach.values()].find(v => v.c === c && v.r === r);
+    if (dest){
+      const a = sel; reach = null; targets = []; requestDraw();
+      await doMove(a, dest); if (!G || G.over) return;
+      afterAction(a); return;
+    }
+  }
+  // select
+  if (u && u.clan === 0){
+    const k = castleAt(c, r);
+    if (sel === u && k && k.owner === 0){ sel = null; reach = null; targets = []; selTile = { c, r }; setPanel(); requestDraw(); return; } // 2nd tap = castle menu
+    selectUnit(u); return;
+  }
+  sel = null; reach = null; targets = [];
+  selTile = { c, r }; setPanel(); requestDraw();
+  snd(520, .03, 'triangle', .03);
+});
+function selectUnit(u){
+  sel = u; selTile = null;
+  reach = (!u.moved && !u.acted) ? computeReach(u) : null;
+  targets = !u.acted ? targetsFrom(u, u.c, u.r) : [];
+  setPanel(); requestDraw(); snd(600, .04, 'triangle', .03);
+}
+function afterAction(u){
+  if (!G.units.includes(u)) { clearSel(); return; }
+  // stay selected if it can still attack
+  if (!u.acted && targetsFrom(u, u.c, u.r).length) selectUnit(u);
+  else { sel = null; reach = null; targets = []; selTile = castleAt(u.c, u.r) && castleAt(u.c, u.r).cap ? { c:u.c, r:u.r } : null; setPanel(); requestDraw(); }
+}
+function clearSel(redraw = true){ sel = null; selTile = null; reach = null; targets = []; setPanel(); if (redraw) requestDraw(); }
+
+/* ===================== HUD + PANEL ===================== */
+let lastHud = {};
+function hud(force){
+  if (!G) return;
+  const c = G.clans[0], [f, y] = income(0);
+  const set = (id, v) => { if (lastHud[id] !== v || force){ const el = $(id); if (lastHud[id] !== undefined && lastHud[id] !== v){ el.parentElement.classList.remove('bump'); void el.offsetWidth; el.parentElement.classList.add('bump'); } lastHud[id] = v; el.textContent = v; } };
+  set('#hTurn', String(G.turn));
+  set('#hFish', String(Math.floor(c.fish))); set('#hYarn', String(Math.floor(c.yarn)));
+  $('#hFishInc').textContent = '+' + Math.floor(f); $('#hYarnInc').textContent = '+' + Math.floor(y);
+}
+function renderClans(){
+  if (!G) return;
+  $('#clans').innerHTML = G.clans.map((c, i) => `<span class="${c.alive ? '' : 'dead'} ${G.cur === i ? 'cur' : ''}" style="border-color:${CLANS[i].flag}">${i === 0 ? T('you') : clanName(i)} 🏰${castlesOf(i).length}</span>`).join('');
+}
+const iconCache = {};
+const iconOf = (k, cl) => iconCache[k+cl] || (iconCache[k+cl] = bigURL(SPR.units[k+cl], 4));
+const castleIcon = cl => iconCache['c'+cl] || (iconCache['c'+cl] = bigURL(SPR.castles[cl], 3));
+const allDone = () => unitsOf(0).every(u => u.fresh || (u.moved && (u.acted || !targetsFrom(u, u.c, u.r).length)));
+function endBtn(){ return `<button id="bEnd" class="${allDone() ? 'ready' : ''}">${T('endTurn')}</button>`; }
+function setPanel(mode){
+  if (!G) return;
+  const P = $('#panel');
+  if (mode === 'ai' || (G.cur !== 0) || isAI(0)){
+    P.innerHTML = `<div class="prow"><div class="msg" style="font-size:15px;color:${CLANS[G.cur].flag}">🐾 ${T('thinking', { c: clanName(G.cur) })}</div></div>`;
+    return;
+  }
+  let html = '';
+  if (sel){
+    const u = sel, U = UNITS[u.k];
+    let state = u.acted ? T('done') : targets.length ? T('canAtk') : (!u.moved && reach && reach.size) ? T('canMove') : T('done');
+    if (u.fresh) state = T('done');
+    html = `<div class="pinfo"><img src="${iconOf(u.k, 0)}"><div><b>${T(u.k)}</b> · <span class="st">${T('hp')} ${u.hp}/${u.mhp}</span><br>${T('atk')} ${U.atk} · ${T('def')} ${U.def} · ${T('mv')} ${U.move} · ${T('rng')} ${U.range}<br>${T('d_' + u.k)}</div></div>
+      <div class="prow"><div class="msg">${state}</div>${endBtn()}</div>`;
+  } else if (selTile){
+    const { c, r } = selTile, k = castleAt(c, r), rs = resAt(c, r), eu = unitAt(c, r);
+    if (k && k.owner === 0){
+      const [f, y] = [CONFIG.CASTLE_FISH[k.lvl-1] + S.up.fish, CONFIG.CASTLE_YARN[k.lvl-1]];
+      const cards = UNIT_ORDER.map(t => { const why = canTrain(0, t, k), U = UNITS[t];
+        return `<button class="card ${why === 'lock' ? 'lock' : why ? 'poor' : ''}" data-train="${t}"><img src="${iconOf(t, 0)}">${why === 'lock' ? '🔒' : U.cost[0] + '🐟' + (U.cost[1] ? ' ' + U.cost[1] + '🧶' : '')}</button>`; }).join('');
+      const cost = k.lvl < 3 ? upgradeCost(k) : null;
+      const upBtn = cost ? `<button class="btn alt small" id="bUpg" ${G.clans[0].fish >= cost[0] && G.clans[0].yarn >= cost[1] ? '' : 'disabled'}>⬆ ${cost[0]}🐟 ${cost[1]}🧶</button>` : `<span class="msg">${T('maxLvl')}</span>`;
+      const note = unitAt(c, r) ? T('occupied') : unitsOf(0).length >= unitCap(0) ? T('cap') : `${T('lv')} ${k.lvl} · ${T('income', { f, y })}`;
+      html = `<div class="cards">${cards}</div><div class="prow"><div class="msg">${note}</div>${upBtn}${endBtn()}</div>`;
+    } else if (eu && eu.clan !== 0){
+      const U = UNITS[eu.k];
+      html = `<div class="pinfo"><img src="${iconOf(eu.k, eu.clan)}"><div><b style="color:${CLANS[eu.clan].flag}">${T(eu.k)}</b> · ${clanName(eu.clan)}<br><span class="st">${T('hp')} ${eu.hp}/${eu.mhp}</span> · ${T('atk')} ${U.atk} · ${T('def')} ${U.def} · ${T('rng')} ${U.range}</div></div><div class="prow"><div class="msg"></div>${endBtn()}</div>`;
+    } else if (k){
+      const msg = k.cap && k.cap.clan === 0 ? T('capturing') : k.owner < 0 ? T('neutralCastle') : T('enemyCastle', { c: clanName(k.owner) });
+      html = `<div class="pinfo"><img src="${castleIcon(k.owner)}"><div><b>${T('castle')} ${T('lv')} ${k.lvl}</b><br>${msg}</div></div><div class="prow"><div class="msg"></div>${endBtn()}</div>`;
+    } else if (rs){
+      html = `<div class="pinfo"><div style="font-size:32px">${rs.kind === 'pond' ? '🐟' : '🧶'}</div><div>${T(rs.kind)}${rs.owner === 0 ? '<br><b>' + T('yours') + '</b>' : ''}</div></div><div class="prow"><div class="msg"></div>${endBtn()}</div>`;
+    }
+  }
+  if (!html) html = `<div class="prow" style="flex:1"><div class="msg">${T('tapHint')}</div>${endBtn()}</div>`;
+  P.innerHTML = html;
+  $('#bEnd').onclick = () => { if (busy || G.cur !== 0) return; snd(440, .06, 'triangle', .04); endTurn(); };
+  P.querySelectorAll('[data-train]').forEach(b => b.onclick = () => {
+    const k = castleAt(selTile.c, selTile.r), t = b.dataset.train, why = canTrain(0, t, k);
+    if (why){ b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); if (why !== 'lock') toast(T(why)); else toast(T('locked')); snd(150, .1, 'square', .04); return; }
+    train(0, t, k); hud(); setPanel(); requestDraw();
+  });
+  const ub = $('#bUpg'); if (ub) ub.onclick = () => { const k = castleAt(selTile.c, selTile.r); upgrade(0, k); hud(); setPanel(); requestDraw(); };
+}
+let toastT = 0;
+function toast(msg, ms = 2200){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+function toastMenu(msg){ if ($('#sGame').classList.contains('on')) toast(msg); else showOv(`<p>${msg}</p>`, [['OK','btn',hideOv]]); }
+
+function tutorial(){
+  if (G.mode !== 'camp') return;
+  const say = (key, txt) => { if (S.tut[key]) return false; S.tut[key] = 1; save(); setTimeout(() => toast(txt, 4200), 300); return true; };
+  if (G.lvl === 0){
+    if (G.turn === 1) say('t1', T('t1'));
+    else if (G.turn === 2) say('t2', T('t2'));
+    else if (G.turn === 3) say('t3', T('t3'));
+    else if (G.turn === 4) say('t4', T('t4'));
+    else if (G.turn === 5) say('t6', T('t6'));
+  }
+  if (G.lvl === 1 && G.turn === 1){ say('t5', T('t5')) || say('archer', T('newUnit', { u: T('archer') })); }
+  if (G.lvl === 1 && G.turn === 2) say('archer', T('newUnit', { u: T('archer') }));
+  if (G.lvl === 3 && G.turn === 1) say('chonk', T('newUnit', { u: T('chonk') }));
+  if (G.turn === 1 && (G.lvl === 0 ? false : true) && G.lvl % 5 === 0) say('w' + G.world, T('h_w' + G.world));
+  if (G.lvl === 0 && G.turn === 6) say('h_w0', T('h_w0'));
+}
+
+/* ===================== UNDO (rewarded ad, or free with the pack) ===================== */
+function snapshot(){
+  return JSON.stringify({ mode:G.mode, lvl:G.lvl, world:G.world, size:G.size, cols:G.cols, rows:G.rows, diff:G.diff, seed:G.seed, ais:G.ais,
+    tiles:G.tiles, castles:G.castles, res:G.res, units:G.units.map(u => { const o = Object.assign({}, u); delete o.px; delete o.py; delete o.flash; return o; }),
+    nextId:G.nextId, turn:G.turn, cur:G.cur, clans:G.clans, bonus:G.bonus });
+}
+function restore(json){
+  const d = JSON.parse(json);
+  G = Object.assign(d, { over:false });
+  G.undo = json;
+  anims = []; floats = []; parts = []; sel = null; selTile = null; reach = null; targets = [];
+  buildBg(); hud(true); renderClans(); setPanel(); requestDraw();
+}
+$('#bUndo').onclick = () => {
+  if (!G || busy || G.cur !== 0 || G.over) return;
+  if (!G.undo){ toast(T('noUndo')); return; }
+  const doIt = () => { hideOv(); restore(G.undo); toast(T('undone')); snd(500, .1, 'triangle', .05, -200); };
+  if (S.pack) showOv(`<h3>${T('undoQ')}</h3><p>${T('undoSub')}</p>`, [[T('undoFree'), 'btn gold', doIt], [T('cancel'), 'btn alt', hideOv]]);
+  else showOv(`<h3>${T('undoQ')}</h3><p>${T('undoSub')}</p>`, [[T('undoAd'), 'btn gold', () => { hideOv(); showRewardedAd(doIt); }], [T('cancel'), 'btn alt', hideOv]]);
+};
+
+/* ===================== MATCH START / END ===================== */
+function startCampaign(idx){
+  const L0 = LEVELS[idx];
+  newMatch({ mode:'camp', lvl:idx, world:L0.w, size:L0.size, ais:L0.ai, diff:L0.diff, neutral:L0.neutral, seed:L0.seed });
+  beginMatch();
+}
+function startQuick(){
+  const q = S.q, size = q.ais >= 3 ? 'M' : q.size;
+  newMatch({ mode:'quick', lvl:99, world:Math.floor(Math.random()*3), size, ais:q.ais, diff:q.diff, neutral: size === 'S' ? 3 : 4 + q.ais - 1, seed:Math.floor(Math.random()*1e9) });
+  beginMatch();
+}
+function beginMatch(){
+  show('sGame'); hideOv(); busy = false; lastHud = {};
+  anims = []; floats = []; parts = []; sel = null; selTile = null; reach = null; targets = [];
+  buildBg(); hud(true); renderClans(); requestDraw();
+  G.cur = 0;
+  startClanTurn();
+}
+function resumeMatch(){
+  if (!S.resume) return;
+  show('sGame'); hideOv(); lastHud = {};
+  try { restore(S.resume); } catch(e){ S.resume = null; save(); show('sTitle'); return; }
+  busy = false; tutorial();
+}
+function gameOver(won){
+  if (G.over) return; G.over = true; busy = true;
+  S.resume = null;
+  let stars = 0, gold = 0, first = false;
+  if (won){
+    if (G.mode === 'camp'){
+      const par = LEVELS[G.lvl].par;
+      stars = G.turn <= par + CONFIG.STAR3_EXTRA ? 3 : G.turn <= par + CONFIG.STAR2_EXTRA ? 2 : 1;
+      const prev = S.stars[G.lvl] || 0; first = !prev;
+      gold = first ? CONFIG.GOLD_FIRST + 10 * stars : CONFIG.GOLD_REPLAY + 5 * stars;
+      S.stars[G.lvl] = Math.max(prev, stars);
+      S.unlocked = Math.max(S.unlocked, G.lvl + 1);
+    } else gold = Math.round(CONFIG.GOLD_QUICK * G.ais * (1 + G.diff * 0.5));
+    if (S.pack) gold *= 2;
+  }
+  S.gold += gold; save();
+  const g = G;
+  setTimeout(() => {
+    if (G !== g) return;
+    if (won){
+      jingle([523, 659, 784, 1047, 1319]); meow(1.1);
+      const starHtml = G.mode === 'camp' ? `<div class="stars">${[1,2,3].map(i => `<i class="${i <= stars ? 'got' : ''}">★</i>`).join('')}</div>` : '';
+      const btns = [];
+      const hasNext = G.mode === 'camp' && G.lvl + 1 < LEVELS.length;
+      if (hasNext) btns.push([T('next'), 'btn', () => startCampaign(g.lvl + 1)]);
+      else if (G.mode === 'quick') btns.push([T('quick') + ' ↻', 'btn', startQuick]);
+      btns.push([T('doubleGold'), 'btn gold', function(){ const b = this; b.disabled = true; showRewardedAd(() => { S.gold += gold; save(); const el = $('#goldWon'); if (el) el.textContent = gold * 2; }); }]);
+      btns.push([T('retry'), 'btn alt', () => g.mode === 'camp' ? startCampaign(g.lvl) : startQuick()]);
+      btns.push([G.mode === 'camp' ? T('map') : T('menu'), 'btn alt', () => { G = null; hideOv(); if (g.mode === 'camp'){ renderMap(); show('sMap'); } else show('sTitle'); }]);
+      const extra = G.mode === 'camp' && !hasNext ? `<p>${T('allDone')}</p>` : '';
+      showOv(`<h3>👑 ${T('win')}</h3>${starHtml}<p>${T('turnsUsed', { n: G.turn })}</p><p style="font-size:20px;color:var(--gold)">+<span id="goldWon">${gold}</span> 🪙</p>${extra}`, btns);
+    } else {
+      snd(300, .2, 'square', .05, -100); setTimeout(() => snd(200, .3, 'square', .05, -80), 200);
+      showOv(`<h3>😿 ${T('lose')}</h3><p>${T('loseSub')}</p>`, [
+        [T('retry'), 'btn', () => g.mode === 'camp' ? startCampaign(g.lvl) : startQuick()],
+        [G.mode === 'camp' ? T('map') : T('menu'), 'btn alt', () => { G = null; hideOv(); if (g.mode === 'camp'){ renderMap(); show('sMap'); } else show('sTitle'); }]]);
+    }
+  }, 700);
+}
+$('#bPause').onclick = () => {
+  if (!G || G.over) return;
+  showOv(`<h3>${T('paused')}</h3>`, [[T('resume'), 'btn', hideOv],
+    [T('restart'), 'btn alt', () => G.mode === 'camp' ? startCampaign(G.lvl) : startQuick()],
+    [T('quit'), 'btn alt', () => { const g = G; if (g && g.cur === 0 && g.undo) { S.resume = g.undo; save(); } G = null; busy = false; hideOv(); if (g.mode === 'camp'){ renderMap(); show('sMap'); } else { renderTitle(); show('sTitle'); } }]]);
+};
+
+/* ===================== MENUS ===================== */
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); if (id === 'sGame') setTimeout(() => { fitCanvas(); requestDraw(); }, 0); if (id === 'sTitle') renderTitle(); }
+function showOv(html, btns){
+  const box = $('#ovBox'); box.innerHTML = html;
+  btns.forEach(([label, cls, fn]) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; b.onclick = fn; box.appendChild(b); });
+  $('#ov').classList.add('on');
+}
+function hideOv(){ $('#ov').classList.remove('on'); }
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const id = b.dataset.go; if (id === 'sMap') renderMap(); if (id === 'sUp') renderUp(); show(id); });
+function renderTitle(){ $('#bCont').style.display = S.resume ? '' : 'none'; }
+$('#bCont').onclick = resumeMatch;
+$('#bCamp').onclick = () => { renderMap(); show('sMap'); };
+$('#bQuick').onclick = () => { renderQuick(); show('sQuick'); };
+$('#bUp').onclick = () => { upFrom = 'sTitle'; renderUp(); show('sUp'); };
+$('#bSet').onclick = () => { renderSet(); show('sSet'); };
+let upFrom = 'sTitle';
+$('#upBack').onclick = () => { if (upFrom === 'sMap') renderMap(); show(upFrom); };
+
+let mapWorld = -1;
+function renderMap(){
+  document.querySelectorAll('.gcount').forEach(e => e.textContent = S.gold);
+  if (mapWorld < 0) mapWorld = Math.min(2, Math.floor(Math.min(S.unlocked, 14) / 5));
+  $('#tabs').innerHTML = [0,1,2].map(w => `<button class="tab ${w === mapWorld ? 'on' : ''}" data-w="${w}" ${S.unlocked >= w*5 ? '' : 'disabled'}><b>${WORLD_ICON[w]}</b>${T('w'+w)}</button>`).join('');
+  $('#tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { mapWorld = +b.dataset.w; renderMap(); });
+  let html = '';
+  for (let i = mapWorld*5; i < mapWorld*5 + 5; i++){
+    const st = S.stars[i] || 0, L0 = LEVELS[i];
+    html += `<button class="lvl" data-l="${i}" ${i <= S.unlocked ? '' : 'disabled'}>${i <= S.unlocked ? (mapWorld+1) + '-' + (i % 5 + 1) : '🔒'}<small>${'★'.repeat(st)}${'☆'.repeat(3-st)}</small><em>${'🐱'.repeat(L0.ai)}</em></button>`;
+  }
+  $('#grid').innerHTML = html;
+  $('#grid').querySelectorAll('.lvl').forEach(b => b.onclick = () => startCampaign(+b.dataset.l));
+  $('#sMap [data-go="sUp"]').onclick = () => { upFrom = 'sMap'; renderUp(); show('sUp'); };
+}
+function renderQuick(){
+  const q = S.q;
+  const seg = (id, items, cur, fn, disabled) => { $(id).innerHTML = items.map(([v, l]) => `<button data-v="${v}" class="${v == cur ? 'on' : ''}" ${disabled && disabled(v) ? 'disabled' : ''}>${l}</button>`).join('');
+    $(id).querySelectorAll('button').forEach(b => b.onclick = () => { fn(b.dataset.v); save(); renderQuick(); snd(600, .03, 'triangle', .03); }); };
+  seg('#qSize', [['S', T('small')], ['M', T('medium')]], q.size, v => { q.size = v; if (v === 'S' && q.ais > 2) q.ais = 2; });
+  seg('#qAis', [[1,'🐱'], [2,'🐱🐱'], [3,'🐱🐱🐱']], q.ais, v => { q.ais = +v; }, v => q.size === 'S' && +v > 2);
+  seg('#qDiff', [[0, T('easy')], [1, T('normal')], [2, T('hard')]], q.diff, v => { q.diff = +v; });
+}
+$('#bQStart').onclick = startQuick;
+
+const UPS = [['fish','🐟'], ['yarn','🧶'], ['fur','🐾'], ['treasury','💰']];
+function renderUp(){
+  document.querySelectorAll('.gcount').forEach(e => e.textContent = S.gold);
+  let html = UPS.map(([k, ico]) => { const lv = S.up[k], cost = CONFIG.UP_COST[lv];
+    return `<div class="ucard"><div class="ico">${ico}</div><div class="info"><b>${T('u_'+k)}</b> <span class="dots">${'●'.repeat(lv)}${'○'.repeat(3-lv)}</span><br>${T('ud_'+k)}</div>
+      ${lv >= 3 ? `<span class="pill">${T('max')}</span>` : `<button class="btn small" data-up="${k}" ${S.gold >= cost ? '' : 'disabled'}>${cost}🪙</button>`}</div>`; }).join('');
+  html += S.pack ? `<div class="ucard"><div class="ico">👑</div><div class="info"><b>${T('packOwned')}</b></div></div>`
+    : `<div class="ucard"><div class="ico">👑</div><div class="info"><b>${T('pack')}</b><br>${T('packDesc')}</div><button class="btn gold small" id="bPack">$2.99</button></div>`;
+  html += `<div class="row"><button class="btn alt small" id="bRestore">${T('restore')}</button></div>`;
+  $('#upList').innerHTML = html;
+  $('#upList').querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const k = b.dataset.up, cost = CONFIG.UP_COST[S.up[k]]; if (S.gold < cost) return; S.gold -= cost; S.up[k]++; save(); jingle([523, 659, 784]); renderUp(); });
+  const bp = $('#bPack'); if (bp) bp.onclick = buyPack;
+  $('#bRestore').onclick = restorePurchases;
+}
+function renderSet(){
+  $('#tSound').textContent = S.sound ? T('on') : T('off');
+  $('#tLang').textContent = lang === 'en' ? 'English' : 'Français';
+  $('#tSpeed').textContent = S.fastAI ? T('fast') : T('normal');
+  $('#tSaver').textContent = S.saver ? T('on') : T('off');
+}
+$('#tSound').onclick = () => { S.sound = !S.sound; save(); renderSet(); snd(600, .05); };
+$('#tLang').onclick = () => { lang = lang === 'en' ? 'fr' : 'en'; S.lang = lang; save(); applyI18n(); renderSet(); };
+$('#tSpeed').onclick = () => { S.fastAI = !S.fastAI; save(); renderSet(); };
+$('#tSaver').onclick = () => { S.saver = !S.saver; save(); renderSet(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && G && G.cur === 0 && G.undo){ S.resume = G.undo; save(); } });
+
+/* ===================== BOOT ===================== */
+load();
+lang = S.lang || ((navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en');
+buildSprites();
+(() => { const s = SPR.units.warrior0; const [c, x] = canvasOf(16, 13); x.drawImage(s, 1, 0); x.drawImage(SPR.crown, 4, 1); $('#logo').src = bigURL(c, 8); })();
+applyI18n(); renderTitle();
+adsInit();
+window.TK = { CONFIG, SPR, canvasOf, buildTiles, tileSprite, get G(){ return G; }, S:() => S, startCampaign, startQuick, endTurn, LEVELS, genMap, calcFight };
+</script>
+</body>
+</html>
