@@ -100,7 +100,9 @@ h3{margin:14px 0 8px;font-size:1.05em}
 #scene{position:absolute;inset:0;overflow:hidden;touch-action:none}
 #sceneBg{position:absolute;inset:0;width:100%;height:100%}
 #ducks{position:absolute;inset:0}
-.duck{position:absolute;width:64px;height:64px;margin:-56px 0 0 -32px;transform-origin:50% 90%;will-change:transform,left,top;touch-action:none}
+.duck{position:absolute;left:0;top:0;width:64px;height:64px;margin:-56px 0 0 -32px;will-change:transform;touch-action:none;contain:layout style}
+.duck .bob{will-change:transform}
+.duck svg.flip{transform:scaleX(-1)}
 .duck svg{width:100%;height:100%;overflow:visible;display:block}
 .duck .bob{transform-origin:50% 90%;animation:bob .5s ease-in-out infinite alternate}
 .duck.idle .bob{animation:breathe 2.2s ease-in-out infinite}
@@ -140,7 +142,7 @@ h3{margin:14px 0 8px;font-size:1.05em}
 #captain .bdg{position:absolute;top:0;right:0;background:var(--bad);color:#fff;border-radius:99px;font-size:12px;font-weight:900;width:20px;height:20px;display:grid;place-items:center;animation:wob .5s infinite alternate}
 #golden{position:absolute;z-index:15;width:60px;height:60px;display:none;filter:drop-shadow(0 0 10px #ffe066)}
 #golden svg{width:60px;height:60px}
-#nightTint{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#1b1f5acc,#2b2266aa);mix-blend-mode:multiply;opacity:0;transition:opacity 2s;z-index:5}
+#nightTint{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#141846,#221a52);opacity:0;transition:opacity 2s;z-index:5}
 #weather{position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden}
 .drop{position:absolute;top:-20px;width:2px;height:14px;background:#ffffffaa;border-radius:2px;animation:fall linear infinite}
 .flake{position:absolute;top:-20px;color:#fff;font-size:12px;animation:fall linear infinite}
@@ -317,9 +319,13 @@ const CONFIG = {
   // cost to open your 1st, 2nd, 3rd... new island (you choose the order)
   ISLAND_COST:  [3e3, 4e4, 4e5, 3e6, 2.5e7, 2e8, 1.5e9, 1.2e10],
   ISLAND_LEVEL: [3, 6, 9, 12, 15, 18, 21, 24],
-  MIGRATE_AFTER: 3,          // islands opened before you can migrate
-  GOLDEN_BONUS: 0.05,        // +5% feathers per migration
-  MIGRATE_COST_UP: 0.02,     // everything costs +2% per migration
+  /* migration = rebirth, same rules as Fishies */
+  MIG_BASE: 1e6,             // feathers earned this run for your first 10 Golden feathers
+  MIG_GROW: 5,               // each migration: feathers needed x5
+  MIG_MIN: 10,               // need at least 10 Golden feathers to migrate
+  GOLDEN_BONUS: 0.03,        // +3% feathers forever per Golden feather
+  MIG_HEAD: 100,             // head start: +100 feathers per Golden feather
+  FEATHER_MAX: 1e12,         // max feathers (x2 each migration)
 
   /* ---- boat ---- */
   TRIP_SEC: 180,             // base sailing time
@@ -650,10 +656,10 @@ function newState(){
     cur:'pond', open:['pond'], isl:{pond:newIsland()},
     ducks:[], nextId:1, eggs:[], eggBag:[], eggsBought:{basic:0,silver:0,night:0},
     inv:{bread:CONFIG.START_BREAD,corn:0,berries:0,fish:0,wheat:0,seed_wheat:5,seed_corn:0,seed_berries:0},
-    decorOwn:{}, outfits:{},
+    decorOwn:{}, outfits:{}, gf:0, runF:0,
     garden:{plots:[], bakery:false, bake:[], turtles:0},
     boat:{speed:0,seats:0,range:0}, trips:[],
-    book:{}, pagesDone:{}, badges:{},
+    book:{}, pagesDone:{}, badges:{}, dex:{}, vib:true,
     daily:{streak:0,last:null}, spin:{day:null,extra:false},
     ad2x:0, giftAt:t, goldenAt:t+90000, tickets:CONFIG.TICKETS_MAX, tkT:t,
     stats:{feathers:0,play:0,hatched:0,games:0,pets:0,feeds:0,best:{catch:0,race:0,fish:0,memory:0},raceWins:0,sold:0,released:0,trips:0},
@@ -675,10 +681,15 @@ function load(){
 /* fills in anything missing from an older save */
 function fixState(o){
   const d = newState();
+  const oldMig = o.gf === undefined;
+  if(oldMig){ o.gf = Math.ceil((o.mig || 0) * 5 / 3); o.runF = (o.mig || 0) ? 0 : ((o.stats && o.stats.feathers) || 0); }
   for(const k in d) if(o[k]===undefined) o[k]=d[k];
   for(const k in d.stats) if(o.stats[k]===undefined) o.stats[k]=d.stats[k];
   for(const k in d.inv) if(o.inv[k]===undefined) o.inv[k]=0;
   o.open.forEach(id=>{ if(!o.isl[id]) o.isl[id]=newIsland(); });
+  // old saves: every duck type already in the Duck Book counts as found in the Collection
+  if(!o.dex) o.dex = {};
+  for(const k in (o.book || {})) if(!o.dex[k]) o.dex[k] = 1;
   return o;
 }
 let saveT = 0;
@@ -719,6 +730,27 @@ function tr(s, vars){
   return out;
 }
 const FR = {
+"Max feathers reached! Tap your feathers to see what to do.": "Plumes au max! Touche tes plumes pour voir quoi faire.",
+"Max feathers!": "Plumes au max!",
+"Your feathers are full at {n}. Feathers stop adding up until you spend some.": "Tes plumes sont pleines à {n}. Elles arrêtent de monter jusqu’à ce que tu en dépenses.",
+"Migrate to raise your max to {n} and earn Golden feathers!": "Migre pour monter ton max à {n} et gagner des Plumes dorées!",
+"Go to Migration": "Aller à la Migration",
+"Spend it in the Market": "Les dépenser au Marché",
+"You have {n} Golden feathers": "Tu as {n} Plumes dorées",
+"Each Golden feather gives +3% feathers forever → now ×{n}": "Chaque Plume dorée donne +3% de plumes pour toujours → maintenant ×{n}",
+"Migrate now for +{n} Golden feathers": "Migre maintenant pour +{n} Plumes dorées",
+"More feathers earned this run = more Golden feathers. You need at least 10 (about {n} feathers earned). Each migration makes Golden feathers harder to get.": "Plus de plumes gagnées cette partie = plus de Plumes dorées. Il t’en faut au moins 10 (environ {n} plumes gagnées). Chaque migration rend les Plumes dorées plus dures à avoir.",
+"Earned this run": "Gagné cette partie",
+"Starts over": "Recommence",
+"Feathers, ducks, islands, Build items, boat, garden, food, placed decor and player level.": "Plumes, canards, îles, objets de Construire, bateau, jardin, nourriture, décos placées et niveau du joueur.",
+"Golden feathers, gems, Duck Book, badges, owned decor, outfits and paid ducks.": "Plumes dorées, gemmes, livre des canards, badges, décos possédées, tenues et canards payés.",
+"Head start": "Coup de pouce",
+"You start the new run with {n} feathers per Golden feather.": "Tu commences la nouvelle partie avec {n} plumes par Plume dorée.",
+"Harder each time": "Plus dur à chaque fois",
+"Every migration doubles all feather prices. Next run: prices ×{n}": "Chaque migration double tous les prix en plumes. Prochaine partie: prix ×{n}",
+"Migrate for +{n} Golden feathers": "Migrer pour +{n} Plumes dorées",
+"Not enough yet": "Pas encore assez",
+"Your feathers, ducks, islands and level will restart, but you get +{n} Golden feathers (×{m} feathers forever).": "Tes plumes, canards, îles et niveau recommencent, mais tu gagnes +{n} Plumes dorées (×{m} plumes pour toujours).",
 "Island": "Île",
 "More": "Plus",
 "Ducks": "Canards",
@@ -1054,8 +1086,22 @@ const FR = {
    5. ECONOMY — feathers, ducks, levels, costs, quests, badges
 ===================================================================== */
 const MOOD_RATE = () => 100 / (CONFIG.MOOD_EMPTY_HOURS * 3600);
-const costMult = () => 1 + S.mig * CONFIG.MIGRATE_COST_UP;
-const goldenMult = () => 1 + S.mig * CONFIG.GOLDEN_BONUS;
+/* Each migration doubles every feather price (levels needed stay the same) */
+const costMult = () => Math.pow(2, (S && S.mig) || 0);
+const goldenMult = () => 1 + ((S && S.gf) || 0) * CONFIG.GOLDEN_BONUS;
+const featherMax = () => CONFIG.FEATHER_MAX * costMult();
+const migNeed = () => CONFIG.MIG_BASE * Math.pow(CONFIG.MIG_GROW, (S && S.mig) || 0);
+const migGain = () => Math.floor(10 * Math.pow(Math.max(0, S.runF || 0) / migNeed(), 0.4));
+let _capT = 0;
+function capNotice(){ const t = Date.now(); if(t - _capT < 60000) return; _capT = t; try{ toast('💰 ' + tr('Max feathers reached! Tap your feathers to see what to do.'), 'gold'); }catch(e){} }
+function showMaxFeathers(){
+  openModal('💰 ' + tr('Max feathers!'), '<div class="reward"><div class="big">🪶</div>' +
+    '<p>' + tr('Your feathers are full at {n}. Feathers stop adding up until you spend some.', {n: '<b>' + fmt(featherMax()) + '</b>'}) + '</p>' +
+    '<p>🕊️ ' + tr('Migrate to raise your max to {n} and earn Golden feathers!', {n: '<b>' + fmt(featherMax() * 2) + '</b>'}) + '</p>' +
+    '<button class="btn wide lav" id="mfMig">🕊️ ' + tr('Go to Migration') + '</button><button class="btn wide ghost" id="mfShop">🛒 ' + tr('Spend it in the Market') + '</button></div>');
+  $('mfMig').onclick = () => { sfx('tap'); closeModal(); showView('More'); moreTab = 'migrate'; renderMore(); };
+  $('mfShop').onclick = () => { sfx('tap'); closeModal(); showView('Market'); };
+}
 const tierOf = isle => Math.max(0, S.open.indexOf(isle));
 const tierMult = isle => Math.pow(CONFIG.ISLAND_TIER_MULT, tierOf(isle));
 const stageOf = d => d.grow < CONFIG.GROW_TEEN_SEC ? 0 : d.grow < CONFIG.GROW_ADULT_SEC ? 1 : 2;
@@ -1086,7 +1132,7 @@ function islandBoost(isle){
 }
 function globalMult(t){
   t = t || now();
-  let m = goldenMult() * (1 + paidBonus());
+  let m = goldenMult() * (1 + paidBonus()) * (1 + dexBonus() / 100);
   if(S.ad2x > t) m *= 2;
   if(isWeekend(t)) m *= CONFIG.WEEKEND_MULT;
   if(S.weather.k === 'sunny') m *= 1.1;
@@ -1115,10 +1161,22 @@ function isleIncome(isle){
 /* never less than this for rewards that scale with income */
 const incomeFloor = () => Math.max(2, incomePerSec());
 
-function addF(n){ S.f += n; if(n > 0) S.stats.feathers += n; }
+function addF(n){
+  if(n > 0){
+    const room = Math.max(0, featherMax() - S.f), add = Math.min(n, room);
+    S.f += add; S.stats.feathers += add; S.runF = (S.runF || 0) + add;
+    if(add < n) capNotice();
+  } else S.f += n;
+}
 function canPay(cur, n){ return cur === 'g' ? S.g >= n : S.f >= n; }
+/* ---------- vibration (on/off in Profile → Settings) ---------- */
+function buzz(ms){
+  if(!S || !S.vib || !navigator.vibrate) return;
+  try{ navigator.vibrate(ms || 12); }catch(e){}
+}
 function pay(cur, n){
   if(!canPay(cur, n)){ toast(cur === 'g' ? tr('Not enough gems') : tr('Not enough feathers'), 'err'); sfx('err'); return false; }
+  buzz(12);
   if(cur === 'g') S.g -= n; else S.f -= n; return true;
 }
 
@@ -1162,9 +1220,64 @@ function makeDuck(opt){
   };
   S.ducks.push(d);
   addToBook(d);
+  updateDex();
   return d;
 }
 function bookKey(d){ return (d.look || 'pond') + ':' + d.b; }
+/* =====================================================================
+   COLLECTION BOOK — same rules as Fishies:
+   find a duck (+1% feathers forever), get it to Lv 10 to master it (+2%),
+   finish a page for +10% (all found) and +25% (all mastered).
+   Never lost when you Migrate.
+===================================================================== */
+const DEX_BREEDS = ['classic','mallard','rubber','mandarin','runner','glow'];
+const DEX_MASTER_LV = 10;
+let _dexPages = null;
+function dexPages(){
+  if(_dexPages) return _dexPages;
+  const pages = ISLANDS.map(I => ({id:I.id, e:I.e, n:I, list: DEX_BREEDS.map(b => ({k:I.id + ':' + b, b, look:I.id, c: b === 'glow' ? 'lilac' : 'yellow', n:BREEDS[b]}))}));
+  pages.push({id:'rare', e:'💎', n:{en:'Rare ones',fr:'Les rares'}, list: [2,3,4].flatMap(r => DEX_BREEDS.map(b => ({k:'r' + r + ':' + b, b, r, look:'pond', c:['lilac','yellow','pink'][r-2], p:'sparkles', n:{en:RARITY[r].en + ' ' + BREEDS[b].en, fr:BREEDS[b].fr + ' ' + RARITY[r].fr.toLowerCase()}})))});
+  pages.push({id:'special', e:'⭐', n:{en:'Special',fr:'Spéciaux'}, list:
+    ISLANDS.map(I => ({k:'star:' + I.id, b:'classic', look:I.id, c:'yellow', p:'sparkles', st:1, o:{hat:'crown'}, n:I.star, hint:{en:'Star: ' + I.en, fr:'Vedette : ' + I.fr}}))
+    .concat(Object.keys(EVENTS).map(id => { const E = EVENTS[id].duck; return {k:'ev:' + id, b:E.breed, look:'pond', c:E.color, p:E.pattern, o:E.outfit, n:E, hint:EVENTS[id]}; }))});
+  return (_dexPages = pages);
+}
+const dexState = k => (S && S.dex && S.dex[k]) || 0;
+let _dexC = 0, _dexV = 0;
+function dexBonus(){
+  if(!S || !S.dex) return 0;
+  const t = performance.now(); if(t - _dexC < 2000) return _dexV; _dexC = t;
+  let b = 0;
+  dexPages().forEach(pg => {
+    let all1 = true, all2 = true;
+    pg.list.forEach(e => { const v = dexState(e.k); if(v >= 1) b += 1; else all1 = false; if(v >= 2) b += 2; else all2 = false; });
+    if(all1) b += 10; if(all2) b += 25;
+  });
+  return (_dexV = b);
+}
+/* which Collection entries a duck fills */
+function dexKeys(d){
+  const ks = [];
+  if(d.st) ks.push('star:' + d.i);
+  else if(d.ev) ks.push('ev:' + d.ev);
+  else if(!d.pd){ ks.push(bookKey(d)); if(d.r >= 2) ks.push('r' + d.r + ':' + d.b); }
+  return ks;
+}
+function updateDex(silent){
+  if(!S) return; S.dex = S.dex || {};
+  let msg = null;
+  S.ducks.forEach(d => {
+    const v = d.lv >= DEX_MASTER_LV ? 2 : 1;
+    dexKeys(d).forEach(k => {
+      if(v > (S.dex[k] || 0)){
+        S.dex[k] = v;
+        msg = (v === 2 ? '📖 ' + tr('Mastered') + ': ' : '📖 ' + tr('New in your Collection') + ': ') + esc(d.n) + (v === 2 ? ' (+2%)' : ' (+1%)');
+      }
+    });
+  });
+  _dexC = 0;
+  if(msg && !silent){ toast(msg, 'gold'); buzz([10, 40, 10]); }
+}
 function addToBook(d){
   if(d.pd || d.ev || d.st) return;
   const k = bookKey(d);
@@ -1198,6 +1311,7 @@ function hatchEgg(egg, skipModal){
     if(adults.length) d.par = pick(adults).id;
   }
   S.stats.hatched++;
+  buzz(18);
   qCount('hatch');
   addXP(10);
   sfx('hatch');
@@ -1234,6 +1348,7 @@ function duckLvCost(d){ return Math.round(CONFIG.DUCK_LV_COST * CONFIG.RARITY_MU
 function duckLevelUp(d, free){
   if(d.lv >= maxLv(d)) return false;
   d.lv++; d.grow += 120;
+  if(d.lv === DEX_MASTER_LV) setTimeout(() => updateDex(), 0);
   addXP(3);
   return true;
 }
@@ -1301,7 +1416,7 @@ function claimQuest(isle){
   const t = tierOf(isle);
   const fe = Math.round(Math.max(150, incomeFloor() * 120));
   const gems = (I.q % 3 === 2) ? 3 : 1;
-  addF(fe); S.g += gems; addXP(20 + 10 * t);
+  addF(fe); S.g += gems; addXP(20 + 10 * t); buzz(18);
   I.q++; I.cnt = {}; I.qStart = S.stats.feathers;
   sfx('coin');
   showReward(capSVG(90), tr('Quest done!'), '+' + fmt(fe) + ' 🪶  +' + gems + ' 💎');
@@ -1344,6 +1459,9 @@ const BADGES = [
   {id:'b10',e:'📖',n:{en:'10 in Duck Book',fr:'10 dans le livre'},g:3,ok:()=>Object.keys(S.book).length>=10},
   {id:'b30',e:'📚',n:{en:'30 in Duck Book',fr:'30 dans le livre'},g:10,ok:()=>Object.keys(S.book).length>=30},
   {id:'m1',e:'🕊️',n:{en:'First migration',fr:'Première migration'},g:10,ok:()=>S.mig>=1},
+  {id:'m3',e:'🦢',n:{en:'Migrate 3 times',fr:'Migrer 3 fois'},g:25,ok:()=>S.mig>=3},
+  {id:'m10',e:'🌍',n:{en:'Migrate 10 times',fr:'Migrer 10 fois'},g:60,ok:()=>S.mig>=10},
+  {id:'m25',e:'♾️',n:{en:'Migrate 25 times',fr:'Migrer 25 fois'},g:150,ok:()=>S.mig>=25},
   {id:'p100',e:'💛',n:{en:'100 pets',fr:'100 caresses'},g:2,ok:()=>S.stats.pets>=100},
 ];
 function checkBadges(){
@@ -1398,7 +1516,6 @@ function duckSVG(d, opt){
   const suit = o.suit;
   let s = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"' + (opt.size ? ' width="'+opt.size+'" height="'+opt.size+'"' : '') + '>';
   s += '<defs><clipPath id="'+uid+'b"><ellipse cx="'+G.bx+'" cy="'+G.by+'" rx="'+G.brx+'" ry="'+G.bry+'"/></clipPath>';
-  if(glow) s += '<filter id="'+uid+'g"><feGaussianBlur stdDeviation="1.6"/></filter>';
   s += '</defs>';
   if(!opt.noShadow) s += '<ellipse cx="'+G.bx+'" cy="93" rx="'+(G.brx*0.9)+'" ry="4" fill="#0002"/>';
   // cape goes behind
@@ -1421,7 +1538,7 @@ function duckSVG(d, opt){
   const pc = glow ? (COLORS[d.c] ? COLORS[d.c].c : '#ffe66d') : shade(body, -0.12);
   if(d.p === 'spots' || glow){
     [[-14,-6,4],[2,-10,3],[-4,6,3.6],[12,4,3],[-18,8,2.6],[8,-2,2.2]].forEach(([x,y,r])=>{
-      s += '<circle cx="'+(G.bx+x)+'" cy="'+(G.by+y)+'" r="'+r+'" fill="'+pc+'"'+(glow?' filter="url(#'+uid+'g)"':'')+'/>';
+      s += '<circle cx="'+(G.bx+x)+'" cy="'+(G.by+y)+'" r="'+r+'" fill="'+pc+'"'+(glow?' opacity=".75"':'')+'/>';
       if(glow) s += '<circle cx="'+(G.bx+x)+'" cy="'+(G.by+y)+'" r="'+(r*0.55)+'" fill="#fff"/>';
     });
   } else if(d.p === 'stripes'){
@@ -1574,14 +1691,35 @@ function tone(f, dur, type, vol, when, dest, slide){
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(dest || sfxGain); o.start(t); o.stop(t + dur + 0.05);
 }
-function quack(pitch){
+/* soft, cozy quack (not harsh): round tone + gentle "nasal" layer, filtered.
+   Taps close together don't stack into a loud buzz. Rubber ducks squeak instead. */
+let lastQuack = 0;
+function quack(pitch, kind){
   const A = audio(); if(!A || !S || !S.snd) return;
-  const t = A.currentTime, p = pitch || rnd(0.9, 1.25);
-  const o = A.createOscillator(), f = A.createBiquadFilter(), g = A.createGain();
-  o.type = 'sawtooth'; o.frequency.setValueAtTime(520 * p, t); o.frequency.exponentialRampToValueAtTime(300 * p, t + 0.16);
-  f.type = 'bandpass'; f.frequency.value = 1300 * p; f.Q.value = 3;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-  o.connect(f); f.connect(g); g.connect(sfxGain); o.start(t); o.stop(t + 0.25);
+  const t = A.currentTime;
+  if(t - lastQuack < 0.12) return;
+  lastQuack = t;
+  const p = pitch || rnd(0.95, 1.15);
+  const out = A.createGain(); out.gain.value = 0.9; out.connect(sfxGain);
+  if(kind === 'rubber'){
+    const o = A.createOscillator(), g = A.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(900 * p, t); o.frequency.exponentialRampToValueAtTime(1500 * p, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.2); return;
+  }
+  const lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400 * p; lp.Q.value = 0.7; lp.connect(out);
+  // body of the quack
+  const o1 = A.createOscillator(), g1 = A.createGain();
+  o1.type = 'triangle'; o1.frequency.setValueAtTime(480 * p, t); o1.frequency.exponentialRampToValueAtTime(330 * p, t + 0.14);
+  g1.gain.setValueAtTime(0.0001, t); g1.gain.exponentialRampToValueAtTime(0.28, t + 0.015); g1.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+  o1.connect(g1); g1.connect(lp);
+  // a little bit of "duck nose"
+  const o2 = A.createOscillator(), g2 = A.createGain(), bp = A.createBiquadFilter();
+  o2.type = 'square'; o2.frequency.setValueAtTime(480 * p, t); o2.frequency.exponentialRampToValueAtTime(330 * p, t + 0.14);
+  bp.type = 'bandpass'; bp.frequency.value = 1000 * p; bp.Q.value = 1.5;
+  g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(0.06, t + 0.015); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+  o2.connect(bp); bp.connect(g2); g2.connect(lp);
+  o1.start(t); o2.start(t); o1.stop(t + 0.2); o2.stop(t + 0.2);
 }
 function sfx(k){
   if(!S || !S.snd || !audio()) return;
@@ -1723,6 +1861,7 @@ function renderDucks(){
       box.appendChild(el);
       a = actors[d.id] = {id:d.id, el, x, y, tx:x, ty:y, wait:rnd(0.5,3), key:'', flip:false, pet:0};
       bindDuck(a);
+      placeActor(a);
     }
     const k = duckKey(d);
     if(a.key !== k){
@@ -1740,8 +1879,9 @@ const duckScale = () => { const r = sceneEl().getBoundingClientRect(); return cl
 
 function renderIsland(){
   if(!S) return;
-  renderBg(); renderProps(); renderDucks(); renderHatch(); renderCare(); renderSide(); renderIsleName(); renderCaptain(); renderWeather(); renderVisitor();
-  $('nightTint').style.opacity = isNight() ? 0.55 : 0;
+  sceneW = 0; for(const k in actors) actors[k].px = null;
+  renderBg(); renderProps(); renderDucks(); for(const k in actors) placeActor(actors[k]); renderHatch(); renderCare(); renderSide(); renderIsleName(); renderCaptain(); renderWeather(); renderVisitor();
+  $('nightTint').style.opacity = isNight() ? 0.45 : 0;
 }
 function renderIsleName(){
   const I = ISLE(S.cur), many = S.open.length > 1;
@@ -1876,7 +2016,7 @@ function bindDuck(a){
 function toPct(cx, cy){ const r = sceneEl().getBoundingClientRect(); return [ (cx - r.left) / r.width * 100, (cy - r.top) / r.height * 100 ]; }
 function petDuck(d, a){
   const t = now();
-  quack(stageOf(d) === 0 ? 1.6 : stageOf(d) === 1 ? 1.25 : rnd(0.9, 1.1));
+  quack((stageOf(d) === 0 ? 1.6 : stageOf(d) === 1 ? 1.25 : rnd(0.95, 1.1)) * (d.b === 'runner' ? 1.1 : d.b === 'mallard' ? 0.9 : 1), d.b);
   a.el.classList.remove('pop'); void a.el.offsetWidth; a.el.classList.add('pop');
   setTimeout(() => a.el.classList.remove('pop'), 360);
   fxAtDuck(d, pick(['💛','💕','💖','💗']));
@@ -2008,9 +2148,15 @@ function tuckAll(){
 }
 
 /* ---------- the animation loop for ducks ---------- */
+/* cached scene size so we never measure the page inside the animation loop */
+let sceneW = 0, sceneH = 0;
+function measureScene(){ const r = sceneEl().getBoundingClientRect(); sceneW = r.width; sceneH = r.height; }
 function placeActor(a){
-  a.el.style.left = a.x + '%'; a.el.style.top = a.y + '%';
-  a.el.style.zIndex = a.dragging ? 999 : Math.round(a.y * 10);
+  if(!sceneW) measureScene();
+  const px = Math.round(a.x * sceneW / 100), py = Math.round(a.y * sceneH / 100);
+  if(px !== a.px || py !== a.py){ a.px = px; a.py = py; a.el.style.transform = 'translate3d(' + px + 'px,' + py + 'px,0)'; }
+  const z = a.dragging ? 999 : Math.round(a.y * 10);
+  if(z !== a.z){ a.z = z; a.el.style.zIndex = z; }
 }
 function stepActors(dt){
   const here = ducksOn(S.cur);
@@ -2044,10 +2190,13 @@ function stepActors(dt){
       }
     }
     if(inEll(a.x, a.y, POND, 0.95) && !sl) cls = 'swim';
-    if(a.cls !== cls){ a.el.classList.remove('idle','walk','swim','sleep'); a.el.classList.add(cls); a.cls = cls; }
-    a.el.querySelector('.bob').style.transform = '';
-    a.el.style.transform = a.flip ? 'scaleX(-1)' : '';
-    const svg = a.el.querySelector('svg'); if(svg) svg.style.clipPath = cls === 'swim' ? 'inset(0 0 16% 0)' : '';
+    const svg = a.el.querySelector('svg');
+    if(a.cls !== cls || a.svg !== svg){
+      a.el.classList.remove('idle','walk','swim','sleep'); a.el.classList.add(cls); a.cls = cls;
+      if(svg) svg.style.clipPath = cls === 'swim' ? 'inset(0 0 16% 0)' : '';
+    }
+    if(svg && (a.fl !== a.flip || a.svg !== svg)){ svg.classList.toggle('flip', !!a.flip); a.fl = a.flip; }
+    a.svg = svg;
     placeActor(a);
   });
 }
@@ -2073,8 +2222,8 @@ function goldenPrize(){
   const small = Math.round(Math.max(30, incomeFloor() * 60)), big = Math.round(Math.max(300, incomeFloor() * 600));
   openModal('✨ ' + tr('Golden Duck!'), '<div class="reward">'+goldenSVG().replace('<svg','<svg width="90" height="90"')+'<p>'+tr('You caught the golden duck!')+'</p></div>'+
     '<button class="btn wide ghost" id="gdS">+'+fmt(small)+' 🪶</button><button class="btn wide gold" id="gdB">'+adIcon()+' +'+fmt(big)+' 🪶 · +2 💎</button>');
-  $('gdS').onclick = () => { closeModal(); addF(small); toast('+' + fmt(small) + ' 🪶', 'gold'); refreshTop(); };
-  $('gdB').onclick = async () => { closeModal(); if(await rewardAd()){ addF(big); S.g += 2; toast('+' + fmt(big) + ' 🪶 +2 💎', 'gold'); refreshTop(); } };
+  $('gdS').onclick = () => { closeModal(); addF(small); buzz(15); toast('+' + fmt(small) + ' 🪶', 'gold'); refreshTop(); };
+  $('gdB').onclick = async () => { closeModal(); if(await rewardAd()){ addF(big); S.g += 2; buzz(15); toast('+' + fmt(big) + ' 🪶 +2 💎', 'gold'); refreshTop(); } };
 }
 function renderVisitor(){
   const old = $('visitorEl'); if(old) old.remove();
@@ -2113,8 +2262,8 @@ function renderWeather(){
   const k = S.weather.k + (isNight() ? 'n' : '');
   if(k === wxKey) return; wxKey = k;
   const w = $('weather'); let h = '';
-  if(S.weather.k === 'rainy') for(let i=0;i<40;i++) h += '<i class="drop" style="left:'+rnd(0,100)+'%;animation-duration:'+rnd(.6,1.1)+'s;animation-delay:-'+rnd(0,1)+'s"></i>';
-  if(S.weather.k === 'snowy') for(let i=0;i<30;i++) h += '<i class="flake" style="left:'+rnd(0,100)+'%;animation-duration:'+rnd(4,8)+'s;animation-delay:-'+rnd(0,8)+'s">❄</i>';
+  if(S.weather.k === 'rainy') for(let i=0;i<16;i++) h += '<i class="drop" style="left:'+rnd(0,100)+'%;animation-duration:'+rnd(.6,1.1)+'s;animation-delay:-'+rnd(0,1)+'s"></i>';
+  if(S.weather.k === 'snowy') for(let i=0;i<14;i++) h += '<i class="flake" style="left:'+rnd(0,100)+'%;animation-duration:'+rnd(4,8)+'s;animation-delay:-'+rnd(0,8)+'s">❄</i>';
   if(S.weather.k === 'windy') for(let i=0;i<6;i++) h += '<i class="flake" style="left:'+rnd(0,100)+'%;font-size:18px;animation-duration:'+rnd(5,9)+'s;animation-delay:-'+rnd(0,8)+'s">🍃</i>';
   w.innerHTML = h;
 }
@@ -2163,8 +2312,9 @@ function tickFeatherDisplay(){
   // number counts up smoothly instead of jumping
   const diff = S.f - shownF;
   shownF = Math.abs(diff) < 1 ? S.f : shownF + diff * 0.25;
-  $('vFeather').textContent = fmt(shownF);
+  const t = fmt(shownF); if(t !== lastShownF){ lastShownF = t; $('vFeather').textContent = t; }
 }
+let lastShownF = '';
 
 /* ---------- toast + modal ---------- */
 function toast(msg, kind){
@@ -2380,6 +2530,7 @@ function rollGift(){
   return {f: Math.round(Math.max(200, incomeFloor() * rnd(300, 600)))};
 }
 function giveGift(g){
+  buzz(15);
   if(g.g){ S.g += g.g; return '+' + g.g + ' 💎'; }
   if(g.food){ S.inv[g.food] = (S.inv[g.food] || 0) + g.n; return '+' + g.n + ' ' + FOODS[g.food].e + ' ' + L(FOODS[g.food]); }
   if(g.decor){ S.decorOwn[g.decor] = (S.decorOwn[g.decor] || 0) + 1; return DECOR[g.decor].e + ' ' + L(DECOR[g.decor]); }
@@ -2462,7 +2613,7 @@ function dailyClaimModal(){
   for(let i=Math.max(1, n-3); i<=n+3; i++) days += '<div class="tag" style="padding:6px 8px;'+(i===n?'background:var(--pink2);color:#fff':i<n?'background:var(--mint)':'')+'">'+tr('Day')+' '+i+'</div>';
   days += '</div>';
   openModal('🔥 ' + tr('Daily reward'), '<div class="reward"><div class="big">📅</div><p>'+tr('Streak')+': <b>'+n+'</b> 🔥</p>'+days+'<div class="amt">+'+fmt(r.f)+' 🪶'+(r.g?' +'+r.g+' 💎':'')+'</div></div><button class="btn wide gold" id="dyGo">'+tr('Claim')+'</button>', null, true);
-  $('dyGo').onclick = () => { S.daily.streak = n; S.daily.last = today; addF(r.f); S.g += r.g; sfx('coin'); closeModal(); saveNow(); };
+  $('dyGo').onclick = () => { buzz(15); S.daily.streak = n; S.daily.last = today; addF(r.f); S.g += r.g; sfx('coin'); closeModal(); saveNow(); };
 }
 
 /* =====================================================================
@@ -2687,7 +2838,7 @@ function tickTrips(){
 /* ---------- More: garden, book, badges, profile, migrate, event ---------- */
 let moreTab = 'garden';
 function renderMore(){
-  const tabs = [['garden','🌱',tr('Garden')],['book','📖',tr('Duck Book')],['badges','🏅',tr('Badges')],['profile','👤',tr('Profile')],['migrate','🕊️',tr('Migrate')]];
+  const tabs = [['garden','🌱',tr('Garden')],['book','📖',tr('Collection')],['badges','🏅',tr('Badges')],['profile','👤',tr('Profile')],['migrate','🕊️',tr('Migrate')]];
   if(S.ev.id) tabs.splice(1, 0, ['event', EVENTS[S.ev.id].e, L(EVENTS[S.ev.id])]);
   let h = '<div class="tabs">' + tabs.map(([k, e, n]) => '<button data-t="'+k+'" class="'+(moreTab===k?'on':'')+'">'+e+' '+n+'</button>').join('') + '</div>';
   if(moreTab === 'garden') h += gardenHtml();
@@ -2748,9 +2899,10 @@ function bindGarden(){
   if($('gTurt')) $('gTurt').onclick = () => { if(!pay('f', turtleCost())) return; G.turtles++; sfx('level'); addXP(5); renderMore(); saveNow(); };
   if($('gBak')) $('gBak').onclick = () => { if(!pay('f', Math.round(BAKERY_COST*costMult()))) return; G.bakery = true; sfx('level'); addXP(5); renderMore(); saveNow(); };
   if($('gBake')) $('gBake').onclick = () => { if((S.inv.wheat||0) < 3) return; S.inv.wheat -= 3; G.bake.push(now() + CONFIG.BAKE_SEC * 1000); sfx('tap'); renderMore(); saveNow(); };
-  M.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => { G.bake.splice(+b.dataset.bk, 1); S.inv.bread = (S.inv.bread||0) + 2; sfx('coin'); toast('+2 🍞'); renderMore(); saveNow(); });
+  M.querySelectorAll('[data-bk]').forEach(b => b.onclick = () => { G.bake.splice(+b.dataset.bk, 1); S.inv.bread = (S.inv.bread||0) + 2; buzz(10); sfx('coin'); toast('+2 🍞'); renderMore(); saveNow(); });
 }
 function harvest(p){
+  buzz(10);
   const C = CROPS[p.c], k = p.c;
   if(k === 'wheat') S.inv.wheat = (S.inv.wheat || 0) + C.yield; else S.inv[k] = (S.inv[k] || 0) + C.yield;
   toast('+' + C.yield + ' ' + C.e); sfx('coin'); addXP(2);
@@ -2761,8 +2913,8 @@ function tickTurtles(){
   const G = S.garden; let n = G.turtles * 3;
   for(const p of G.plots){
     if(n <= 0) break; n--;
-    if(p.c && cropLeft(p) <= 0){ const k = p.c; harvest(p); if((S.inv['seed_'+k]||0) > 0 || S.f >= CROPS[k].seed * 2){ if((S.inv['seed_'+k]||0) > 0) S.inv['seed_'+k]--; else S.f -= CROPS[k].seed * 2; p.c = k; p.t = now(); } }
-    else if(!p.c){ const k = ['wheat','corn','berries'].find(c => (S.inv['seed_'+c]||0) > 0) || (S.f >= 10 ? 'wheat' : null); if(k){ if((S.inv['seed_'+k]||0) > 0) S.inv['seed_'+k]--; else S.f -= CROPS[k].seed * 2; p.c = k; p.t = now(); } }
+    if(p.c && cropLeft(p) <= 0){ const k = p.c; harvest(p); if((S.inv['seed_'+k]||0) > 0 || S.f >= Math.round(CROPS[k].seed * 2 * costMult())){ if((S.inv['seed_'+k]||0) > 0) S.inv['seed_'+k]--; else S.f -= Math.round(CROPS[k].seed * 2 * costMult()); p.c = k; p.t = now(); } }
+    else if(!p.c){ const k = ['wheat','corn','berries'].find(c => (S.inv['seed_'+c]||0) > 0) || (S.f >= 10 ? 'wheat' : null); if(k){ if((S.inv['seed_'+k]||0) > 0) S.inv['seed_'+k]--; else S.f -= Math.round(CROPS[k].seed * 2 * costMult()); p.c = k; p.t = now(); } }
   }
   // turtles also take bread out of the oven
   if(G.turtles) G.bake = G.bake.filter(t => { if(now() >= t){ S.inv.bread = (S.inv.bread||0) + 2; return false; } return true; });
@@ -2770,17 +2922,34 @@ function tickTurtles(){
 /* duck book */
 let bookPage = 'pond';
 function bookHtml(){
-  const total = ISLANDS.length * 6, got = Object.keys(S.book).length;
-  let h = '<h2>📖 '+tr('Duck Book')+' <span class="muted">'+got+'/'+total+'</span></h2><p class="muted">'+tr('A prize for each new duck. Fill a page for a Mythic duck!')+'</p>';
-  h += '<div class="tabs">' + ISLANDS.map(I => '<button data-pg="'+I.id+'" class="'+(bookPage===I.id?'on':'')+'">'+I.e+(S.pagesDone[I.id]?' ✅':'')+'</button>').join('') + '</div>';
-  const I = ISLE(bookPage);
-  h += '<h3>'+I.e+' '+L(I)+'</h3><div class="grid">';
-  ['classic','mallard','rubber','mandarin','runner','glow'].forEach(b => {
-    const has = S.book[bookPage + ':' + b];
-    const fake = {b, c: b === 'glow' ? 'lilac' : 'yellow', p:'none', look: bookPage, grow: 99999, o:{}};
-    h += '<div class="tile">'+(has ? duckSVG(fake) : '<div style="filter:brightness(0) opacity(.18)">'+duckSVG(fake)+'</div>')+(has ? L(BREEDS[b]) : '???')+'</div>';
+  updateDex(true);
+  const pages = dexPages(), all = pages.flatMap(p => p.list);
+  const found = all.filter(e => dexState(e.k) >= 1).length, mast = all.filter(e => dexState(e.k) >= 2).length;
+  if(!pages.some(p => p.id === bookPage)) bookPage = 'pond';
+  let h = '<h2>📖 '+tr('Collection')+'</h2>';
+  h += '<div class="card" style="display:block;background:var(--lemon)"><div class="nm">🪶 '+tr('Collection bonus: +{n}% feathers forever', {n: dexBonus()})+'</div>'+
+    '<div class="sub">'+tr('Find a duck (+1%). Get it to Lv 10 to master it (+2%). Finish a page for a big bonus. Your Collection is never lost when you Migrate.')+'</div>'+
+    '<div class="sub" style="margin-top:4px"><b>📖 '+found+'/'+all.length+'</b> '+tr('found')+' · <b>⭐ '+mast+'/'+all.length+'</b> '+tr('mastered')+'</div></div>';
+  h += '<div class="tabs">' + pages.map(p => {
+    const f = p.list.every(e => dexState(e.k) >= 1), m = p.list.every(e => dexState(e.k) >= 2);
+    return '<button data-pg="'+p.id+'" class="'+(bookPage===p.id?'on':'')+'">'+p.e+(m?' 🏆':f?' ✅':'')+'</button>';
+  }).join('') + '</div>';
+  const pg = pages.find(p => p.id === bookPage);
+  const f = pg.list.filter(e => dexState(e.k) >= 1).length, m = pg.list.filter(e => dexState(e.k) >= 2).length, n = pg.list.length;
+  h += '<h3>'+pg.e+' '+L(pg.n)+'</h3><p class="muted" style="margin-top:-4px">'+f+'/'+n+' '+tr('found')+(f===n?' ✅ +10%':'')+' · '+m+'/'+n+' '+tr('mastered')+(m===n?' 🏆 +25%':'')+'</p>';
+  if(pg.id === 'rare') h += '<p class="muted">'+tr('Hatch Epic, Legendary and Mythic ducks of every kind.')+'</p>';
+  if(pg.id === 'special') h += '<p class="muted">'+tr('Island stars and holiday ducks.')+'</p>';
+  h += '<div class="grid">';
+  pg.list.forEach(e => {
+    const v = dexState(e.k);
+    const fake = {b:e.b, c:e.c, p:e.p || 'none', look:e.look, grow:99999, o:e.o || {}, st:e.st};
+    h += '<div class="tile'+(e.r !== undefined ? ' r'+e.r : '')+'" style="'+(v===2?'box-shadow:0 0 0 2px var(--gold),0 3px 0 var(--line)':'')+'">'+
+      (v ? duckSVG(fake) : '<div style="filter:brightness(0) opacity(.18)">'+duckSVG(fake)+'</div>')+
+      '<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+(v ? L(e.n) : '???')+'</div>'+
+      (v===2 ? '<div class="muted" style="color:#c98a00">⭐ '+tr('Mastered')+'</div>' : v ? '<div class="muted">'+tr('Lv 10 to master')+'</div>' : (e.hint ? '<div class="muted">'+L(e.hint)+'</div>' : ''))+'</div>';
   });
   h += '</div>';
+  if(pg.id !== 'rare' && pg.id !== 'special') h += '<p class="muted center">'+tr('A prize for each new duck. Fill a page for a Mythic duck!')+'</p>';
   return h;
 }
 function badgesHtml(){
@@ -2799,13 +2968,13 @@ function profileHtml(){
   h += '<h3>📊 '+tr('Stats')+'</h3><div class="card" style="display:block">' + rows.map(r => '<div class="row" style="justify-content:space-between;padding:3px 0"><span>'+r[0]+' '+r[1]+'</span><b>'+r[2]+'</b></div>').join('') + '</div>';
   h += '<h3>⚙️ '+tr('Settings')+'</h3>';
   const tg = (id, on, e, n) => '<div class="card"><div class="art">'+e+'</div><div class="info nm">'+n+'</div><button class="btn sm '+(on?'mint':'ghost')+'" id="'+id+'">'+(on?tr('On'):tr('Off'))+'</button></div>';
-  h += tg('stSnd', S.snd, '🔊', tr('Sound')) + tg('stMus', S.mus, '🎵', tr('Music')) + tg('stEasy', S.easy, '🔤', tr('Easy-read font'));
+  h += tg('stSnd', S.snd, '🔊', tr('Sound')) + tg('stMus', S.mus, '🎵', tr('Music')) + tg('stEasy', S.easy, '🔤', tr('Easy-read font')) + tg('stVib', S.vib, '📳', tr('Vibration'));
   h += '<div class="card"><div class="art">🌐</div><div class="info nm">'+tr('Language')+'</div><div class="seg"><button id="lgEn" class="'+(S.lang==='en'?'on':'')+'">English</button><button id="lgFr" class="'+(S.lang==='fr'?'on':'')+'">Français</button></div></div>';
   h += '<div class="card"><div class="art">🔠</div><div class="info nm">'+tr('Text size')+'</div><div class="seg">'+[[0.9,'A'],[1,'A+'],[1.15,'A++']].map(([v,n])=>'<button data-fs="'+v+'" class="'+(S.fsz===v?'on':'')+'">'+n+'</button>').join('')+'</div></div>';
   h += '<button class="btn wide ghost" id="stTut">🧭 '+tr('Replay tutorial')+'</button>';
   h += '<button class="btn wide ghost" id="stRestore">💳 '+tr('Restore purchases')+'</button>';
   h += '<button class="btn wide ghost" id="stReset" style="color:var(--bad)">🗑️ '+tr('Reset game')+'</button>';
-  h += '<p class="muted center">'+tr('No account — everything saves on this device.')+'<br>Quackipelago v1.0</p>';
+  h += '<p class="muted center">'+tr('No account — everything saves on this device.')+'<br>Quackipelago v1.0.6</p>';
   return h;
 }
 function bindProfile(){
@@ -2814,6 +2983,7 @@ function bindProfile(){
   $('stSnd').onclick = () => { S.snd = !S.snd; renderMore(); saveNow(); sfx('tap'); };
   $('stMus').onclick = () => { S.mus = !S.mus; if(S.mus) audioUnlock(); else musicStop(); renderMore(); saveNow(); };
   $('stEasy').onclick = () => { S.easy = !S.easy; applySettings(); renderMore(); saveNow(); };
+  $('stVib').onclick = () => { S.vib = !S.vib; renderMore(); saveNow(); sfx('tap'); buzz(20); };
   $('lgEn').onclick = () => { S.lang = 'en'; applySettings(); renderAll(); saveNow(); };
   $('lgFr').onclick = () => { S.lang = 'fr'; applySettings(); renderAll(); saveNow(); };
   $('iMore').querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { S.fsz = +b.dataset.fs; applySettings(); renderMore(); saveNow(); });
@@ -2830,27 +3000,38 @@ function applySettings(){
 }
 /* migration (prestige) */
 function migrateHtml(){
-  const can = S.open.length - 1 >= CONFIG.MIGRATE_AFTER;
+  const g = migGain(), P = S.gf || 0, ok = g >= CONFIG.MIG_MIN, pct = n => Math.round(n * CONFIG.GOLDEN_BONUS * 100);
   let h = '<h2>🕊️ '+tr('Migration')+'</h2><div class="center" style="font-size:60px">🦆🦆🦆✈️</div>';
-  h += '<p>'+tr('Your ducks fly south for the winter and come back stronger!')+'</p>';
-  h += '<div class="card" style="display:block"><b>✅ '+tr('You keep')+':</b> 💎 '+tr('Gems')+', 👒 '+tr('Outfits')+', 🏅 '+tr('Badges')+', 📖 '+tr('Duck Book')+', 💳 '+tr('Paid ducks')+'<br>'+
-    '<b>🔄 '+tr('You restart')+':</b> 🪶, ⭐ '+tr('Level')+', 🦆, 🏝️, ⭐ '+tr('Island stars')+', 🛠️</div>';
-  h += '<div class="card" style="display:block"><b>🎁 '+tr('You get')+':</b> 🌟 '+tr('Golden feathers')+' — +'+Math.round(CONFIG.GOLDEN_BONUS*100)+'% '+tr('feathers forever')+'<br>'+
-    '<span class="muted">'+tr('Everything costs +{n}% more each time.', {n: Math.round(CONFIG.MIGRATE_COST_UP*100)})+'</span><br>'+
-    tr('Now')+': 🌟 ×'+S.mig+' (+'+Math.round(S.mig*CONFIG.GOLDEN_BONUS*100)+'%) → <b>×'+(S.mig+1)+' (+'+Math.round((S.mig+1)*CONFIG.GOLDEN_BONUS*100)+'%)</b></div>';
-  h += can ? '<button class="btn wide lav" id="mgGo">🕊️ '+tr('Migrate')+'</button>' : '<p class="center muted">🔒 '+tr('Open {n} new islands first', {n: CONFIG.MIGRATE_AFTER})+' ('+(S.open.length-1)+'/'+CONFIG.MIGRATE_AFTER+')</p>';
+  h += '<p class="center">'+tr('Your ducks fly south for the winter and come back stronger!')+'</p>';
+  h += '<div class="card" style="display:block;text-align:center"><div style="font-size:1.3em;font-weight:800">🌟 '+tr('You have {n} Golden feathers', {n: fmt(P)})+'</div>'+
+    '<div class="muted">'+tr('Each Golden feather gives +3% feathers forever → now ×{n}', {n: goldenMult().toFixed(2)})+'</div>'+
+    (S.mig ? '<div class="muted">'+tr('Migrations')+': '+S.mig+'</div>' : '')+'</div>';
+  h += '<div class="card" style="display:block"><b>'+tr('Migrate now for +{n} Golden feathers', {n: fmt(g)})+'</b><br>'+
+    '<span class="muted">'+tr('More feathers earned this run = more Golden feathers. You need at least 10 (about {n} feathers earned). Each migration makes Golden feathers harder to get.', {n: fmt(migNeed())})+'</span><br>'+
+    tr('Earned this run')+': '+fmt(S.runF || 0)+' 🪶</div>';
+  h += '<div class="card" style="display:block"><b>🔄 '+tr('Starts over')+':</b> '+tr('Feathers, ducks, islands, Build items, boat, garden, food, placed decor and player level.')+'</div>';
+  h += '<div class="card" style="display:block"><b>✅ '+tr('You keep')+':</b> '+tr('Golden feathers, gems, Duck Book, badges, owned decor, outfits and paid ducks.')+'</div>';
+  h += '<div class="card" style="display:block"><b>🎁 '+tr('Head start')+':</b> '+tr('You start the new run with {n} feathers per Golden feather.', {n: fmt(CONFIG.MIG_HEAD)})+'</div>';
+  h += '<div class="card" style="display:block"><b>📈 '+tr('Harder each time')+':</b> '+tr('Every migration doubles all feather prices. Next run: prices ×{n}', {n: fmt(costMult() * 2)})+'</div>';
+  h += ok ? '<button class="btn wide lav" id="mgGo">🕊️ '+tr('Migrate for +{n} Golden feathers', {n: fmt(g)})+'</button>' : '<button class="btn wide ghost" disabled>'+tr('Not enough yet')+'</button>';
   return h;
 }
 function bindMigrate(){
   if(!$('mgGo')) return;
-  $('mgGo').onclick = () => confirmBox('🕊️ ' + tr('Migrate?'), tr('Your feathers, ducks, islands and level will restart.'), tr('Yes, migrate'), () =>
-    confirmBox('⚠️ ' + tr('Are you really sure?'), tr('This is your second check. Ready to fly?'), '🕊️ ' + tr('Fly south!'), doMigrate));
+  $('mgGo').onclick = () => { const g = migGain(), P = S.gf || 0;
+    confirmBox('🕊️ ' + tr('Migrate?'), tr('Your feathers, ducks, islands and level will restart, but you get +{n} Golden feathers (×{m} feathers forever).', {n: fmt(g), m: (1 + (P + g) * CONFIG.GOLDEN_BONUS).toFixed(2)}), tr('Yes, migrate'), () =>
+      confirmBox('⚠️ ' + tr('Are you really sure?'), tr('This is your second check. Ready to fly?'), '🕊️ ' + tr('Fly south!'), doMigrate)); };
 }
 function doMigrate(){
-  const keep = {g:S.g, outfits:S.outfits, badges:S.badges, book:S.book, pagesDone:S.pagesDone, mig:S.mig + 1, name:S.name, lang:S.lang, snd:S.snd, mus:S.mus, easy:S.easy, fsz:S.fsz,
+  const gain = migGain(); if(gain < CONFIG.MIG_MIN) return;
+  // owned decor is kept: placed decor goes back into your bag
+  const decorOwn = Object.assign({}, S.decorOwn);
+  Object.values(S.isl).forEach(I => (I.decor || []).forEach(k => { if(k) decorOwn[k] = (decorOwn[k] || 0) + 1; }));
+  const keep = {g:S.g, outfits:S.outfits, badges:S.badges, book:S.book, pagesDone:S.pagesDone, dex:S.dex, vib:S.vib, mig:S.mig + 1, gf:(S.gf || 0) + gain, runF:0, decorOwn, name:S.name, avatar:S.avatar, lang:S.lang, snd:S.snd, mus:S.mus, easy:S.easy, fsz:S.fsz,
     noAds:S.noAds, starter:S.starter, paid:S.paid, bundles:S.bundles, stats:S.stats, daily:S.daily, spin:S.spin, ad2x:S.ad2x, ev:S.ev, memLv:S.memLv, tut:99, iapDone:S.iapDone};
   const paidDucks = S.ducks.filter(d => d.pd || d.ev);
   S = Object.assign(newState(), keep);
+  S.f = CONFIG.START_FEATHERS + CONFIG.MIG_HEAD * S.gf; shownF = S.f;
   S.ducks = []; S.nextId = 1;
   paidDucks.forEach(d => { d.i = 'pond'; d.fr = null; d.par = null; d.slp = 0; d.id = S.nextId++; S.ducks.push(d); });
   makeDuck({n: pick(NAMES), b:'classic', c:'yellow', r:0, i:'pond', adult:true});
@@ -2858,7 +3039,7 @@ function doMigrate(){
   for(const k in actors){ actors[k].el.remove(); } actors = {};
   saveNow(); checkBadges();
   showView('Island');
-  showReward('🌟', tr('Welcome back!'), tr('Golden feathers') + ': ×' + S.mig + ' (+' + Math.round(S.mig * CONFIG.GOLDEN_BONUS * 100) + '%)<br>' + tr('A rainbow egg is waiting for you!'));
+  showReward('🌟', tr('Welcome back!'), tr('Golden feathers') + ': +' + fmt(gain) + ' (' + fmt(S.gf) + ') · ' + tr('feathers') + ' ×' + goldenMult().toFixed(2) + '<br>' + tr('A rainbow egg is waiting for you!'));
 }
 /* holiday event */
 function eventHtml(){
@@ -2917,6 +3098,7 @@ function startGame(id){
 }
 function gameLoop(ts){
   if(!G || G.over) return;
+  if(ts - G.last < 15){ requestAnimationFrame(gameLoop); return; }
   const dt = Math.min(0.05, (ts - G.last) / 1000); G.last = ts; G.t += dt;
   G.update(dt);
   const ctx = G.ctx; ctx.save();
@@ -3129,7 +3311,7 @@ function gameOver(quit){
   if(quit) f *= 0.5;
   f = Math.round(Math.max(sc > 0 ? 25 : 0, f));
   if(Math.random() < 0.08 && sc > 2) gems++;
-  addF(f); S.g += gems; addXP(Math.min(25, 8 + sc));
+  addF(f); S.g += gems; addXP(Math.min(25, 8 + sc)); if(f > 0) buzz(15);
   if(S.ev.id && sc > 0){ const e = Math.ceil(sc / 2); S.ev.cur += e; items.push('+' + e + ' ' + EVENTS[S.ev.id].cur); }
   checkBadges(); saveNow();
   $('gOverBox').innerHTML = '<div style="font-size:50px">' + (best ? '🏆' : GAMES.find(g => g.id === id).e) + '</div><h2 style="margin:6px 0">' + (best ? tr('New best!') : tr('Nice try!')) + '</h2>' +
@@ -3384,18 +3566,29 @@ function tick(){
   refreshTop();
   if(curView === 'Island'){
     renderHatch(); renderCaptain();
-    if(tickN % 5 === 0){ renderCare(); renderSide(); renderDucks(); $('nightTint').style.opacity = isNight() ? 0.55 : 0; }
+    if(tickN % 5 === 0){ renderCare(); renderSide(); renderDucks(); $('nightTint').style.opacity = isNight() ? 0.45 : 0; }
   }
   if(curView === 'More' && moreTab === 'garden' && tickN % 2 === 0 && !$('modalBg').classList.contains('on')) renderMore();
   if(curView === 'Map' && S.trips.length && !$('modalBg').classList.contains('on')) renderMap();
   if(curView === 'Games' && tickN % 5 === 0 && !$('modalBg').classList.contains('on')) renderGames();
 }
 let lastFrame = performance.now();
+Object.assign(FR, {
+  'Collection':'Collection', 'Vibration':'Vibration', 'found':'trouvés', 'mastered':'maîtrisés', 'Mastered':'Maîtrisé',
+  'New in your Collection':'Nouveau dans ta Collection', 'Lv 10 to master':'Niv 10 pour maîtriser',
+  'Collection bonus: +{n}% feathers forever':'Bonus de Collection : +{n}% de plumes pour toujours',
+  'Find a duck (+1%). Get it to Lv 10 to master it (+2%). Finish a page for a big bonus. Your Collection is never lost when you Migrate.':
+    'Trouve un canard (+1 %). Monte-le au niv 10 pour le maîtriser (+2 %). Finis une page pour un gros bonus. Ta Collection n’est jamais perdue quand tu migres.',
+  'Hatch Epic, Legendary and Mythic ducks of every kind.':'Fais éclore des canards Épiques, Légendaires et Mythiques de chaque sorte.',
+  'Island stars and holiday ducks.':'Vedettes des îles et canards des fêtes.',
+});
+const FRAME_MS = 33;   // island moves at ~30 frames per second (saves battery + heat)
 function frame(ts){
-  const dt = Math.min(0.1, (ts - lastFrame) / 1000); lastFrame = ts;
-  if(S && curView === 'Island' && !G){ stepActors(dt); stepGolden(dt); }
-  if(S) tickFeatherDisplay();
   requestAnimationFrame(frame);
+  if(document.hidden || ts - lastFrame < FRAME_MS) return;
+  const dt = Math.min(0.1, (ts - lastFrame) / 1000); lastFrame = ts;
+  if(S && curView === 'Island' && !G && !$('modalBg').classList.contains('on')){ stepActors(dt); stepGolden(dt); }
+  if(S) tickFeatherDisplay();
 }
 
 /* ---------- away time (offline earnings) ---------- */
@@ -3417,7 +3610,7 @@ function catchUp(){
     queueModal(() => {
       openModal('🌅 ' + tr('Welcome back!'), '<div class="reward"><div class="big">' + capSVG(90) + '</div><p>' + tr('You were away for {t}.', {t: fmtTime(away)}) + '</p><p>' + tr('Your ducks made') + '</p><div class="amt">+' + fmt(S.awayLast) + ' 🪶</div></div>' +
         '<button class="btn wide gold" id="wbX2">' + adIcon() + ' ' + tr('Double it!') + ' +' + fmt(S.awayLast) + ' 🪶</button><button class="btn wide ghost" id="wbOk">' + tr('Collect') + '</button>');
-      $('wbOk').onclick = closeModal;
+      $('wbOk').onclick = () => { buzz(15); closeModal(); };
       $('wbX2').onclick = async () => { closeModal(); if(await rewardAd()){ addF(S.awayLast); toast('+' + fmt(S.awayLast) + ' 🪶', 'gold'); S.awayLast = 0; saveNow(); } };
     });
   }
@@ -3520,6 +3713,7 @@ function boot(){
     else { S = null; }
     if(!S){ startNewGame(); }
     shownF = S.f;
+    updateDex(true);
     applySettings(); renderNav(); showView('Island');
     if(S.tut >= 1 && S.tut < 99) tutShow();
     else if(S.tut >= 99) checkDaily();
@@ -3530,7 +3724,7 @@ function boot(){
   }, 1300);
   $('mClose').onclick = closeModal;
   $('modalBg').addEventListener('pointerdown', e => { if(e.target === $('modalBg') && $('mClose').style.display !== 'none') closeModal(); });
-  $('pFeather').onclick = openBoosts; $('pGem').onclick = () => { showView('Market'); mTab = 'paid'; renderMarket(); };
+  $('pFeather').onclick = () => { if(S && S.f >= featherMax()) showMaxFeathers(); else openBoosts(); }; $('pGem').onclick = () => { showView('Market'); mTab = 'paid'; renderMarket(); };
   $('pLevel').onclick = () => { showView('More'); moreTab = 'profile'; renderMore(); };
   $('profBtn').onclick = () => { showView('More'); moreTab = 'profile'; renderMore(); };
   document.addEventListener('pointerdown', audioUnlock, {once: true});
@@ -3540,7 +3734,7 @@ function boot(){
     else { catchUp(); if(S.mus) musicStart(); renderIsland(); }
   });
   document.addEventListener('pause', () => { if(S){ saveNow(); musicStop(); } }, false);
-  window.addEventListener('resize', () => { if(S && curView === 'Island'){ for(const k in actors) actors[k].key = ''; renderDucks(); } });
+  window.addEventListener('resize', () => { sceneW = 0; if(S && curView === 'Island'){ for(const k in actors){ actors[k].key = ''; actors[k].px = null; } renderDucks(); } });
 }
 window.addEventListener('load', boot);
 
