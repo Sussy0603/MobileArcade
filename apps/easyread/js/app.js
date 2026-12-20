@@ -347,37 +347,49 @@ function endsSentence(tok) {
   return true;
 }
 function splitParas(body) {
+  // returns [{ t: 'text' }] or, for a table row from a photo (cells split by a tab), [{ cells: ['liqueur', '3.50'] }]
   const lines = body.replace(/\r\n?/g, '\n').split('\n');
   const out = []; let cur = '';
+  const flush = () => { if (cur) out.push({ t: cur }); cur = ''; };
   for (const raw of lines) {
+    if (raw.includes('\t')) {
+      const cells = raw.split('\t').map(c => c.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      if (cells.length > 1) { flush(); out.push({ cells }); continue; }
+    }
     const t = raw.replace(/\s+/g, ' ').trim();
-    if (!t) { if (cur) out.push(cur); cur = ''; continue; }
+    if (!t) { flush(); continue; }
     if (cur) {
       const soft = !/[.!?:;…»"”)\]]$/.test(cur) && /^[a-zà-ÿœ(«"“]/.test(t);   // hard-wrapped line (PDF / photo)
       if (soft && /[a-zà-ÿ]-$/.test(cur)) { cur = cur.slice(0, -1) + t; continue; }
       if (soft) { cur += ' ' + t; continue; }
-      out.push(cur);
+      out.push({ t: cur });
     }
     cur = t;
   }
-  if (cur) out.push(cur);
+  flush();
   return out;
 }
 function parseDoc(body) {
   const paras = splitParas(body);
   const tokens = [], sents = [], pr = [];
   for (let p = 0; p < paras.length; p++) {
-    const toks = paras[p].split(' ').filter(Boolean);
+    const para = paras[p];
+    const cellStarts = [];
+    let toks;
+    if (para.cells) {
+      toks = [];
+      para.cells.forEach(c => { cellStarts.push(toks.length); toks.push(...c.split(' ').filter(Boolean)); });
+    } else toks = para.t.split(' ').filter(Boolean);
     const pFrom = tokens.length;
     let sFrom = tokens.length;
     toks.forEach((t, k) => {
       tokens.push({ t, p, s: sents.length });
-      if (endsSentence(t) || k === toks.length - 1) {
+      if ((!para.cells && endsSentence(t)) || k === toks.length - 1) {
         sents.push(makeSent(tokens, sFrom, tokens.length - 1, p));
         sFrom = tokens.length;
       }
     });
-    pr.push({ from: pFrom, to: tokens.length - 1 });
+    pr.push({ from: pFrom, to: tokens.length - 1, cells: para.cells ? cellStarts.map(c => pFrom + c) : null });
   }
   return { tokens, sents, paras: pr };
 }
@@ -551,11 +563,20 @@ const Reader = {
     const syll = S.syll && isUnlocked('help:syll'), bold = S.bold && isUnlocked('help:bold');
     const bms = new Set((this.text.bookmarks || []).map(b => b.w));
     const t = this.doc.tokens; let html = '';
+    const word = i => `<span class="w${bms.has(i) ? ' bm' : ''}" data-i="${i}">${wordHTML(t[i].t, lang, syll, bold)}</span>`;
     for (const p of this.doc.paras) {
-      html += '<p>';
-      for (let i = p.from; i <= p.to; i++) {
-        html += `<span class="w${bms.has(i) ? ' bm' : ''}" data-i="${i}">${wordHTML(t[i].t, lang, syll, bold)}</span>${i < p.to ? ' ' : ''}`;
+      if (p.cells) {            // table row from a photo: name on the left, price on the right
+        html += '<p class="row">';
+        p.cells.forEach((start, c) => {
+          const end = c + 1 < p.cells.length ? p.cells[c + 1] - 1 : p.to;
+          const ws = []; for (let i = start; i <= end; i++) ws.push(word(i));
+          html += `<span class="cell">${ws.join(' ')}</span>`;
+        });
+        html += '</p>';
+        continue;
       }
+      html += '<p>';
+      for (let i = p.from; i <= p.to; i++) html += word(i) + (i < p.to ? ' ' : '');
       html += '</p>';
     }
     this.el().innerHTML = html;
@@ -757,7 +778,7 @@ function styleText(e) {
   e.style.wordSpacing = S.word + 'em';
   e.style.lineHeight = S.line;
   e.style.setProperty('--para', S.para + 'em');
-  e.querySelectorAll('p').forEach(p => { p.style.marginBottom = S.para + 'em'; });
+  e.querySelectorAll('p').forEach(p => { p.style.marginBottom = (p.classList.contains('row') ? S.para * 0.3 : S.para) + 'em'; });
 }
 function applyTheme() {
   const t = tintOf(isUnlocked('tint:' + S.tint) ? S.tint : 'cream');
