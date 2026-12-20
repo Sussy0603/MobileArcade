@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF6EC">
+<title>Bill Buddy</title>
+<!--
+  BILL BUDDY — a cozy bill calendar (MOS Arcade)
+  How this file is organized:
+    1. STYLE      – colors (themes), layout, rows, sheets, animations
+    2. MARKUP     – header, 4 tabs (Bills · Calendar · History · Settings), bottom bar
+    3. WORDS      – every text in English + French
+    4. DATA       – load/save on the phone (localStorage), dates, repeating bills
+    5. SCREENS    – draw each tab
+    6. SHEETS     – add/edit bill, confirm boxes, theme unlock
+    7. PHONE      – reminders (notifications), backup file, ads, back button
+  Nothing is ever sent anywhere: no account, no bank, no internet needed.
+
+  LATER (not in v1):
+    - (done in 1.1: partial payments, home-screen widget, yearly summary chart)
+-->
+<style>
+/* ══ 1. STYLE ══════════════════════════════════════════ */
+@font-face { font-family: 'Fredoka'; font-weight: 600; font-display: swap; src: url(fonts/fredoka-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Nunito'; font-weight: 400; font-display: swap; src: url(fonts/nunito-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Nunito'; font-weight: 700; font-display: swap; src: url(fonts/nunito-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Nunito'; font-weight: 800; font-display: swap; src: url(fonts/nunito-latin-800-normal.woff2) format('woff2'); }
+
+:root, [data-theme="peach"] {
+  --bg: #FFF6EC; --card: #FFFFFF; --ink: #4A3428; --soft: #86695A; --line: #F0DFCF;
+  --accent: #F08A5D; --btn: #D45F2C; --btn-ink: #FFFFFF; --tint: #FFE8D6;
+  --green: #2E9A5C; --green-tint: #E1F4E8; --red: #D2463C; --red-tint: #FDE5E2;
+  --shadow: 0 6px 18px rgba(150, 90, 50, .10);
+}
+[data-theme="ocean"] {
+  --bg: #EDF6FC; --card: #FFFFFF; --ink: #1E3747; --soft: #577385; --line: #D6E8F3;
+  --accent: #4BA3E3; --btn: #1F72B3; --btn-ink: #FFFFFF; --tint: #DCEFFB;
+  --shadow: 0 6px 18px rgba(30, 90, 140, .10);
+}
+[data-theme="lavender"] {
+  --bg: #F7F2FD; --card: #FFFFFF; --ink: #3B2D56; --soft: #6F6189; --line: #E7DDF5;
+  --accent: #A68AE8; --btn: #7350C8; --btn-ink: #FFFFFF; --tint: #EDE4FB;
+  --shadow: 0 6px 18px rgba(90, 60, 150, .10);
+}
+[data-theme="night"] {
+  --bg: #1B2236; --card: #262F49; --ink: #F5EEE3; --soft: #AEB6CE; --line: #37425F;
+  --accent: #F5B65B; --btn: #F5B65B; --btn-ink: #2A2111; --tint: #313B58;
+  --green: #5CCB8A; --green-tint: #23402F; --red: #F2776D; --red-tint: #4A2C30;
+  --shadow: 0 6px 18px rgba(0, 0, 0, .25);
+}
+[data-theme="mint"] {
+  --bg: #F0F8F3; --card: #FFFFFF; --ink: #24423A; --soft: #5D7A71; --line: #D8EBE0;
+  --accent: #4DBFA0; --btn: #1E8A6E; --btn-ink: #FFFFFF; --tint: #DDF2E8;
+  --shadow: 0 6px 18px rgba(30, 110, 80, .10);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 400 18px/1.45 'Nunito', system-ui, sans-serif;
+  overscroll-behavior: none; user-select: none; -webkit-user-select: none;
+}
+input, textarea, select, button { font: inherit; color: inherit; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--btn); outline-offset: 2px; border-radius: 12px; }
+h1, h2, h3, .fred { font-family: 'Fredoka', 'Nunito', sans-serif; font-weight: 600; letter-spacing: .2px; }
+
+#app { max-width: 560px; margin: 0 auto; min-height: 100%; position: relative;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 180px); }
+
+/* header */
+.top { display: flex; align-items: center; gap: 10px; padding: 6px 0 12px; }
+.top h1 { font-size: 26px; margin: 0; flex: 1; }
+.buddy { width: 44px; height: 44px; flex: none; }
+
+/* month total card */
+.total { background: var(--card); border-radius: 24px; padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 18px; }
+.total .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.total h2 { margin: 0; font-size: 21px; text-transform: capitalize; }
+.nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.num { background: var(--bg); border-radius: 16px; padding: 8px 10px; text-align: center; }
+.num small { display: block; color: var(--soft); font-weight: 700; font-size: 14px; }
+.num b { display: block; font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.num.paid b { color: var(--green); }
+.bar { height: 12px; background: var(--bg); border-radius: 99px; overflow: hidden; margin-top: 12px; }
+.bar i { display: block; height: 100%; background: var(--green); border-radius: 99px; transition: width .6s cubic-bezier(.2,.9,.3,1.2); }
+.navbtn { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--tint); font-size: 22px; font-weight: 800; display: grid; place-items: center; }
+
+/* sections + rows */
+.sec { margin: 18px 4px 8px; font-size: 19px; display: flex; align-items: center; gap: 8px; }
+.sec .count { font: 800 14px 'Nunito'; background: var(--tint); color: var(--ink); border-radius: 99px; padding: 1px 10px; }
+.sec.late { color: var(--red); }
+.sec.paid { color: var(--green); }
+.row { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 22px; padding: 12px 12px 12px 14px;
+  margin-bottom: 10px; box-shadow: var(--shadow); border: 2px solid transparent; transition: background .35s, border-color .35s, transform .2s; }
+.row .tapzone { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: left; min-height: 56px; }
+.row.is-paid { background: var(--green-tint); border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+.row.is-late { background: var(--red-tint); border-color: color-mix(in srgb, var(--red) 45%, transparent); }
+.emo { width: 52px; height: 52px; border-radius: 18px; display: grid; place-items: center; font-size: 28px; flex: none; }
+.info { flex: 1; min-width: 0; display: block; }
+.info .name, .info .when { display: block; }
+.info .name { font-weight: 800; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info .when { font-size: 15px; color: var(--soft); font-weight: 700; }
+.row.is-late .when { color: var(--red); }
+.row.is-paid .when { color: var(--green); }
+.amt { font-weight: 800; font-size: 18px; white-space: nowrap; }
+.row.is-paid .amt { color: var(--green); }
+.check { width: 58px; height: 58px; border-radius: 50%; flex: none; border: 3px solid var(--line); background: var(--bg);
+  display: grid; place-items: center; position: relative; transition: background .25s, border-color .25s; }
+.check svg { width: 30px; height: 30px; stroke: var(--line); stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; transition: stroke .25s; }
+.row.is-late .check { border-color: color-mix(in srgb, var(--red) 55%, transparent); }
+.check.on { background: var(--green); border-color: var(--green); }
+.check.on svg { stroke: #fff; }
+.check.pop { animation: pop .55s cubic-bezier(.2,1.6,.4,1); }
+@keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.3) rotate(-8deg); } 100% { transform: scale(1); } }
+.spark { position: fixed; pointer-events: none; z-index: 60; font-size: 20px; left: 0; top: 0;
+  animation: fly .9s cubic-bezier(.15,.7,.3,1) forwards; }
+@keyframes fly { from { transform: translate(var(--x0), var(--y0)) scale(.4); opacity: 1; }
+  to { transform: translate(var(--x1), var(--y1)) scale(1.1) rotate(var(--r)); opacity: 0; } }
+
+/* empty states */
+.empty { text-align: center; padding: 22px 18px; color: var(--soft); background: var(--card); border-radius: 22px; box-shadow: var(--shadow); }
+.empty .buddy { width: 92px; height: 92px; margin: 0 auto 6px; display: block; }
+.empty h3 { color: var(--ink); margin: 4px 0; font-size: 21px; }
+.empty p { margin: 4px 0 14px; }
+.mini { color: var(--soft); font-weight: 700; padding: 12px 6px; font-size: 16px; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; padding: 0 22px; border-radius: 20px; border: 0;
+  background: var(--btn); color: var(--btn-ink); font-weight: 800; font-size: 19px; width: 100%; }
+.btn.soft { background: var(--tint); color: var(--ink); }
+.btn.danger { background: var(--red-tint); color: var(--red); }
+.btn:active, .navbtn:active, .check:active, .tab:active, .fab:active { transform: scale(.96); }
+.btns { display: grid; gap: 10px; margin-top: 14px; }
+.fab { position: fixed; z-index: 20; right: max(18px, calc(50% - 262px)); bottom: calc(env(safe-area-inset-bottom) + 96px);
+  height: 66px; padding: 0 24px 0 18px; border-radius: 33px; border: 0; background: var(--btn); color: var(--btn-ink);
+  font: 800 19px 'Nunito'; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 24px rgba(0,0,0,.18); }
+.fab span { font-size: 32px; line-height: 1; margin-top: -3px; }
+
+/* tab bar */
+.tabs { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 2px solid var(--line);
+  padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px); display: flex; justify-content: center; }
+.tabs .in { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 100%; max-width: 560px; }
+.tab { border: 0; background: none; border-radius: 18px; min-height: 64px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; font-weight: 800; font-size: 14px; color: var(--soft); }
+.tab .ic { font-size: 24px; line-height: 1; filter: grayscale(.6); opacity: .8; }
+.tab[aria-selected="true"] { background: var(--tint); color: var(--ink); }
+.tab[aria-selected="true"] .ic { filter: none; opacity: 1; }
+
+/* calendar */
+.cal { background: var(--card); border-radius: 24px; padding: 12px; box-shadow: var(--shadow); }
+.wk, .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.wk div { text-align: center; font-weight: 800; font-size: 13px; color: var(--soft); padding: 4px 0; text-transform: uppercase; }
+.day { aspect-ratio: 1 / 1.05; border: 0; border-radius: 14px; background: none; display: flex; flex-direction: column; align-items: center;
+  justify-content: flex-start; padding-top: 6px; font-weight: 800; font-size: 17px; position: relative; min-height: 44px; }
+.day.out { visibility: hidden; }
+.day.today { background: var(--tint); }
+.day.sel { outline: 3px solid var(--btn); outline-offset: -3px; }
+.dots { display: flex; gap: 3px; margin-top: 4px; flex-wrap: wrap; justify-content: center; max-width: 36px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; }
+.dot.p { background: var(--green) !important; }
+.dot.l { background: var(--red) !important; }
+.legend { display: flex; gap: 14px; justify-content: center; font-size: 14px; color: var(--soft); font-weight: 700; margin-top: 10px; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* history */
+.hm { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); margin-bottom: 10px; overflow: hidden; }
+.hm > button { width: 100%; border: 0; background: none; text-align: left; padding: 14px 16px; display: block; }
+.hm .t { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hm .t b { font-family: 'Fredoka'; font-weight: 600; font-size: 19px; text-transform: capitalize; }
+.hm .t span { color: var(--soft); font-weight: 700; font-size: 15px; text-align: right; }
+.hm .list { padding: 0 14px 12px; }
+.hrow[data-hkey] { cursor: pointer; }
+.hrow { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1.5px dashed var(--line); font-size: 16px; }
+.hrow .e { font-size: 22px; width: 30px; text-align: center; }
+.hrow .n { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hrow .n small { display: block; color: var(--soft); font-size: 14px; }
+.hrow .a { font-weight: 800; }
+.hrow.ok .a { color: var(--green); }
+.hrow.no .n small, .hrow.no .a { color: var(--red); }
+
+/* settings */
+.card { background: var(--card); border-radius: 22px; padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px; }
+.card h3 { margin: 0 0 10px; font-size: 19px; }
+.card p { margin: 6px 0; color: var(--soft); font-size: 16px; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.seg button { flex: 1 1 auto; min-height: 52px; min-width: 64px; border-radius: 16px; border: 2px solid var(--line); background: var(--bg);
+  font-weight: 800; font-size: 17px; padding: 0 12px; }
+.seg button[aria-pressed="true"] { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
+.field { display: block; margin-bottom: 14px; }
+.field > span { display: block; font-weight: 800; margin: 0 4px 6px; font-size: 16px; }
+.inp { width: 100%; min-height: 56px; border-radius: 16px; border: 2px solid var(--line); background: var(--bg); padding: 10px 14px; font-size: 19px; font-weight: 700; }
+.inp:focus { border-color: var(--btn); outline: none; }
+textarea.inp { min-height: 84px; resize: vertical; font-weight: 400; }
+select.inp { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(135deg, var(--soft) 50%, transparent 50%);
+  background-position: calc(100% - 22px) 50%, calc(100% - 15px) 50%; background-size: 7px 7px; background-repeat: no-repeat; }
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.th { border: 3px solid var(--line); border-radius: 20px; padding: 10px; background: var(--bg); text-align: left; min-height: 96px; position: relative; }
+.th[aria-pressed="true"] { border-color: var(--btn); }
+.th .sw { display: flex; gap: 4px; margin-bottom: 8px; }
+.th .sw i { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(0,0,0,.08); }
+.th b { display: block; font-size: 16px; }
+.th small { display: block; color: var(--soft); font-weight: 700; font-size: 13px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.link { color: var(--btn); font-weight: 800; }
+
+/* sheets (pop-up panels) */
+.scrim { position: fixed; inset: 0; background: rgba(40, 25, 15, .38); z-index: 40; opacity: 0; transition: opacity .2s; }
+.scrim.show { opacity: 1; }
+.sheet { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 560px; max-height: 92vh; overflow-y: auto;
+  background: var(--card); border-radius: 28px 28px 0 0; padding: 10px 18px calc(env(safe-area-inset-bottom) + 18px);
+  transform: translateY(100%); transition: transform .28s cubic-bezier(.2,.9,.3,1); }
+.sheet.show { transform: none; }
+.grab { width: 48px; height: 6px; border-radius: 9px; background: var(--line); margin: 2px auto 10px; }
+.sheet h2 { margin: 4px 0 14px; font-size: 23px; }
+.emojis { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.emojis button { aspect-ratio: 1; border-radius: 14px; border: 2px solid transparent; background: var(--bg); font-size: 24px; padding: 0; min-height: 40px; }
+.emojis button[aria-pressed="true"] { border-color: var(--btn); background: var(--tint); }
+.colors { display: flex; flex-wrap: wrap; gap: 10px; }
+.colors button { width: 46px; height: 46px; border-radius: 50%; border: 4px solid var(--card); box-shadow: 0 0 0 2px var(--line); }
+.colors button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--btn); }
+.err { color: var(--red); font-weight: 800; font-size: 15px; margin: -8px 4px 10px; min-height: 0; }
+
+#toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 14px); transform: translateX(-50%); z-index: 70;
+  background: var(--ink); color: var(--bg); padding: 12px 20px; border-radius: 99px; font-weight: 800; opacity: 0; transition: opacity .25s;
+  pointer-events: none; max-width: 90vw; text-align: center; white-space: nowrap; }
+#fakead { position: fixed; inset: 0; z-index: 90; background: #111; color: #fff; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 12px; font: 800 20px 'Nunito'; }
+#fakead .n { font-size: 54px; }
+/* partial payments */
+.pbar { display: block; height: 7px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 5px; max-width: 160px; }
+.pbar i { display: block; height: 100%; background: var(--green); border-radius: 99px; }
+.amt small { display: block; font-size: 12px; font-weight: 800; color: var(--soft); text-align: right; }
+.dot.h { box-shadow: inset 0 0 0 2.5px var(--green); }
+.dt-top { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.dt-top .emo { width: 64px; height: 64px; font-size: 34px; border-radius: 20px; }
+.dt-top h2 { margin: 0 !important; }
+.dt-top .when { color: var(--soft); font-weight: 800; font-size: 16px; }
+.dt-top .when.late { color: var(--red); }
+.dt-big { font: 800 30px 'Nunito'; margin: 4px 0 2px; }
+.dt-sub { color: var(--soft); font-weight: 700; margin: 0 0 8px; }
+.dt-note { background: var(--bg); border-radius: 16px; padding: 10px 14px; margin: 8px 0; color: var(--ink); white-space: pre-wrap; user-select: text; }
+.plist { margin: 10px 0 4px; }
+.prow { display: flex; align-items: center; gap: 10px; padding: 6px 2px; border-top: 1.5px dashed var(--line); font-weight: 700; }
+.prow span { flex: 1; color: var(--soft); }
+.prow b { color: var(--green); }
+.prow button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--red-tint); color: var(--red); font: 800 18px 'Nunito'; }
+.payrow { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin-top: 12px; }
+.payrow .btn { width: auto; padding: 0 18px; }
+.btn.green { background: var(--green); color: #fff; }
+
+/* yearly summary */
+.yr .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.yr h3 { margin: 0; font-size: 24px; }
+.yr .nums { gap: 6px; }
+.yr .num { padding: 8px 4px; }
+.yr .num b { font-size: 15px; }
+.ychart { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 150px; margin-top: 14px; }
+.ycol { border: 0; background: none; padding: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border-radius: 10px; }
+.ycol .stack { width: 70%; max-width: 22px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+.ycol .seg-l { background: var(--line); border-radius: 4px 4px 0 0; }
+.ycol .seg-p { background: var(--green); border-radius: 4px 4px 0 0; }
+.ycol .seg-l + .seg-p { border-radius: 0; }
+.ycol .stub { height: 3px; background: var(--line); border-radius: 2px; }
+.ycol small { font-weight: 800; font-size: 13px; color: var(--soft); text-transform: uppercase; }
+.ycol.now small { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.ycol[aria-pressed="true"] { background: var(--tint); }
+.ytip { min-height: 24px; text-align: center; font-weight: 800; font-size: 15px; margin-top: 8px; }
+.ylegend { display: flex; gap: 16px; justify-content: center; font-size: 14px; color: var(--soft); font-weight: 700; margin-top: 4px; }
+.ylegend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.top5 { margin-top: 14px; }
+.top5 h4 { margin: 0 0 6px; font-size: 16px; }
+.trow { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; font-weight: 700; font-size: 15px; }
+.trow .tb { display: block; height: 6px; background: var(--accent); border-radius: 99px; margin-top: 3px; opacity: .8; }
+.trow .tn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hide { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<!-- ══ 2. MARKUP ════════════════════════════════════════ -->
+<div id="app">
+  <header class="top">
+    <svg class="buddy" viewBox="0 0 100 100" aria-hidden="true"><use href="#buddy"/></svg>
+    <h1 data-t="appName">Bill Buddy</h1>
+  </header>
+
+  <main>
+    <section id="v-bills" data-view></section>
+    <section id="v-cal" data-view class="hide"></section>
+    <section id="v-hist" data-view class="hide"></section>
+    <section id="v-set" data-view class="hide"></section>
+  </main>
+</div>
+
+<button class="fab" id="fab" type="button"><span aria-hidden="true">+</span><b data-t="addBill"></b></button>
+
+<nav class="tabs" aria-label="Main">
+  <div class="in" role="tablist">
+    <button class="tab" role="tab" data-tab="bills"><span class="ic" aria-hidden="true">🧾</span><span data-t="tBills"></span></button>
+    <button class="tab" role="tab" data-tab="cal"><span class="ic" aria-hidden="true">📅</span><span data-t="tCal"></span></button>
+    <button class="tab" role="tab" data-tab="hist"><span class="ic" aria-hidden="true">📚</span><span data-t="tHist"></span></button>
+    <button class="tab" role="tab" data-tab="set"><span class="ic" aria-hidden="true">⚙️</span><span data-t="tSet"></span></button>
+  </div>
+</nav>
+
+<div class="scrim hide" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="importFile" class="hide">
+
+<!-- Bill Buddy mascot: a little smiling receipt -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="buddy" viewBox="0 0 100 100">
+    <path d="M22 12 Q22 6 28 6 H72 Q78 6 78 12 V86 L71 80 L64 86 L57 80 L50 86 L43 80 L36 86 L29 80 L22 86 Z" fill="#FFFDF8" stroke="#4A3428" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="39" cy="38" r="4.5" fill="#4A3428"/><circle cx="61" cy="38" r="4.5" fill="#4A3428"/>
+    <circle cx="32" cy="48" r="5" fill="#F7A07C" opacity=".7"/><circle cx="68" cy="48" r="5" fill="#F7A07C" opacity=".7"/>
+    <path d="M42 48 Q50 56 58 48" fill="none" stroke="#4A3428" stroke-width="4" stroke-linecap="round"/>
+    <path d="M34 63 H66 M34 71 H56" stroke="#E9CDB8" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="74" cy="74" r="15" fill="#2E9A5C" stroke="#fff" stroke-width="3"/>
+    <path d="M67 74 L72 79 L81 69" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
+
+<script>
+'use strict';
+/* ══ 3. WORDS (English + French) ═══════════════════════ */
+const WORDS = {
+  en: {
+    appName: 'Bill Buddy', addBill: 'Add bill', tBills: 'Bills', tCal: 'Calendar', tHist: 'History', tSet: 'Settings',
+    due: 'Due', paid: 'Paid', left: 'Left', late: 'Late', dueSoon: 'Due soon', paidMonth: 'Paid this month',
+    emptyT: 'Hi! I’m your Bill Buddy', emptyP: 'Add your first bill and I’ll help you keep track. Tap the check when it’s paid!',
+    allDone: 'Nothing due in the next 30 days. Relax! ☕', noPaid: 'Nothing paid yet this month.',
+    dueToday: 'Due today', dueTomorrow: 'Due tomorrow', dueIn: 'Due {d} · in {n} days', dueOn: 'Due {d}',
+    lateBy1: '1 day late', lateBy: '{n} days late', paidOn: 'Paid {d}',
+    markPaid: 'Mark {name} as paid', markUnpaid: 'Mark {name} as not paid',
+    yay: ['Paid! Nice work 🎉', 'Done! One less thing 💚', 'Woohoo! Paid ✨', 'Great job! 🌟'],
+    unpaidT: 'Marked as not paid',
+    newBill: 'New bill', editBill: 'Edit bill', name: 'Name', namePh: 'Hydro, phone, rent…', amount: 'Amount', dueDate: 'Due date',
+    repeat: 'Repeat', once: 'One time', weekly: 'Weekly', biweekly: 'Every 2 weeks', monthly: 'Monthly', yearly: 'Yearly',
+    emoji: 'Emoji', color: 'Color', note: 'Note', notePh: 'Account number, how to pay… (optional)',
+    save: 'Save', cancel: 'Cancel', del: 'Delete bill', delQ: 'Delete “{name}”?', delP: 'Past payments stay in your History.',
+    yesDel: 'Yes, delete', deleted: 'Bill deleted', saved: 'Saved!',
+    needName: 'Please give it a name.', needAmt: 'Please enter an amount.', needDate: 'Please pick a due date.',
+    prev: 'Previous month', next: 'Next month', today: 'Today',
+    dayNone: 'Nothing due this day.', legendDue: 'Due', legendPaid: 'Paid', legendLate: 'Late',
+    histEmpty: 'Your past months will show here once you have bills.', paidOf: '{p} paid of {d}', notPaid: 'Not paid',
+    language: 'Language', currency: 'Money', reminders: 'Reminders', remindOff: 'Off', remind1: '1 day', remind3: '3 days', remind7: '7 days',
+    remindP: 'Get a reminder before each bill is due.', remindTime: 'Reminder time', remindWeb: 'Reminders work in the phone app.',
+    remindDenied: 'Notifications are off for Bill Buddy. Turn them on in your phone settings.',
+    sounds: 'Sounds', on: 'On', off: 'Off',
+    themes: 'Themes', themeP: 'Watch a short video to unlock a theme forever. Always optional.',
+    th_peach: 'Peach', th_ocean: 'Ocean', th_lavender: 'Lavender', th_night: 'Night owl', th_mint: 'Mint garden',
+    free: 'Free', locked: '🔒 Watch ad', unlockQ: 'Unlock {t}?', unlockP: 'Watch one short video and {t} is yours forever.',
+    watch: '▶ Watch ad', noThanks: 'No thanks', unlocked: '{t} unlocked! 🎨', adFail: 'No video ready right now. Try again in a bit.',
+    adWatch: 'Your video is playing…',
+    backup: 'Backup', backupP: 'Save all your bills in a file, or bring a saved file back.', exportB: '💾 Save backup file', importB: '📂 Open backup file',
+    exported: 'Backup saved!', importQ: 'Use this backup?', importP: 'It has {n} bills. It will replace the bills on this phone.',
+    yesImport: 'Yes, use it', imported: 'Backup loaded! 🎉', badFile: 'This is not a Bill Buddy backup file.',
+    privacy: 'Your privacy', privacyP: 'Everything stays on this phone. No account, no bank connection, nothing is sent anywhere.',
+    privacyLink: 'Read the privacy policy', about: 'Made with 💛 by MOS Arcade', version: 'Version',
+    remindTitle: '{e} {name} is due soon', remindBody1: '{amt} is due tomorrow ({d}).', remindBody: '{amt} is due in {n} days ({d}).',
+    leftLbl: 'left', partOf: '{p} paid of {d}', payments: 'Payments', payPart: 'Pay part of it', payPartBtn: '+ Add',
+    payAll: '✓ Pay all of it ({amt})', editBtn: '✏️ Edit bill', close: 'Close', paidFull: 'Paid in full on {d}',
+    partAdded: 'Payment added! {amt} left 💪', partBad: 'Enter an amount bigger than 0.', removePart: 'Remove this payment',
+    unpayBtn: 'Mark as not paid', partDone: 'That pays it all! 🎉',
+    yearT: 'Year summary', prevY: 'Previous year', nextY: 'Next year', topBills: 'Biggest bills this year',
+    yTap: 'Tap a month to see it', yNone: 'No bills this year.', monthTip: '{m}: {p} paid of {d}',
+    widgetT: 'Home-screen widget', widgetP: 'See your next bills on your home screen. Touch and hold your home screen, tap Widgets, then pick Bill Buddy.',
+    wTitle: 'Next bills', wToday: 'Due today', wTomorrow: 'Due tomorrow', wIn: 'in {n} days', wNone: 'All caught up! 🎉', wMore: '+{n} more'
+  },
+  fr: {
+    appName: 'Bill Buddy', addBill: 'Ajouter', tBills: 'Factures', tCal: 'Calendrier', tHist: 'Historique', tSet: 'Réglages',
+    due: 'À payer', paid: 'Payé', left: 'Reste', late: 'En retard', dueSoon: 'Bientôt dues', paidMonth: 'Payées ce mois-ci',
+    emptyT: 'Salut! Je suis ton Bill Buddy', emptyP: 'Ajoute ta première facture et je t’aide à suivre. Touche le crochet quand c’est payé!',
+    allDone: 'Rien à payer dans les 30 prochains jours. Relaxe! ☕', noPaid: 'Rien de payé ce mois-ci pour l’instant.',
+    dueToday: 'À payer aujourd’hui', dueTomorrow: 'À payer demain', dueIn: 'Le {d} · dans {n} jours', dueOn: 'Le {d}',
+    lateBy1: '1 jour de retard', lateBy: '{n} jours de retard', paidOn: 'Payée le {d}',
+    markPaid: 'Marquer {name} comme payée', markUnpaid: 'Marquer {name} comme non payée',
+    yay: ['Payée! Bravo 🎉', 'Fait! Une de moins 💚', 'Youpi! Payée ✨', 'Super travail! 🌟'],
+    unpaidT: 'Marquée comme non payée',
+    newBill: 'Nouvelle facture', editBill: 'Modifier la facture', name: 'Nom', namePh: 'Hydro, cellulaire, loyer…', amount: 'Montant', dueDate: 'Date d’échéance',
+    repeat: 'Répéter', once: 'Une fois', weekly: 'Chaque semaine', biweekly: 'Aux 2 semaines', monthly: 'Chaque mois', yearly: 'Chaque année',
+    emoji: 'Émoji', color: 'Couleur', note: 'Note', notePh: 'Numéro de compte, comment payer… (facultatif)',
+    save: 'Enregistrer', cancel: 'Annuler', del: 'Supprimer la facture', delQ: 'Supprimer « {name} »?', delP: 'Les paiements passés restent dans l’Historique.',
+    yesDel: 'Oui, supprimer', deleted: 'Facture supprimée', saved: 'Enregistré!',
+    needName: 'Donne-lui un nom.', needAmt: 'Entre un montant.', needDate: 'Choisis une date d’échéance.',
+    prev: 'Mois précédent', next: 'Mois suivant', today: 'Aujourd’hui',
+    dayNone: 'Rien à payer ce jour-là.', legendDue: 'À payer', legendPaid: 'Payée', legendLate: 'En retard',
+    histEmpty: 'Tes mois passés apparaîtront ici quand tu auras des factures.', paidOf: '{p} payé sur {d}', notPaid: 'Non payée',
+    language: 'Langue', currency: 'Argent', reminders: 'Rappels', remindOff: 'Non', remind1: '1 jour', remind3: '3 jours', remind7: '7 jours',
+    remindP: 'Reçois un rappel avant la date de chaque facture.', remindTime: 'Heure du rappel', remindWeb: 'Les rappels fonctionnent dans l’appli du téléphone.',
+    remindDenied: 'Les notifications sont désactivées pour Bill Buddy. Active-les dans les réglages du téléphone.',
+    sounds: 'Sons', on: 'Oui', off: 'Non',
+    themes: 'Thèmes', themeP: 'Regarde une courte vidéo pour débloquer un thème pour toujours. Toujours facultatif.',
+    th_peach: 'Pêche', th_ocean: 'Océan', th_lavender: 'Lavande', th_night: 'Hibou de nuit', th_mint: 'Jardin de menthe',
+    free: 'Gratuit', locked: '🔒 Voir pub', unlockQ: 'Débloquer {t}?', unlockP: 'Regarde une courte vidéo et {t} est à toi pour toujours.',
+    watch: '▶ Voir la pub', noThanks: 'Non merci', unlocked: '{t} débloqué! 🎨', adFail: 'Aucune vidéo prête. Réessaie dans un moment.',
+    adWatch: 'Ta vidéo joue…',
+    backup: 'Sauvegarde', backupP: 'Enregistre toutes tes factures dans un fichier, ou ramène un fichier enregistré.', exportB: '💾 Enregistrer la sauvegarde', importB: '📂 Ouvrir une sauvegarde',
+    exported: 'Sauvegarde enregistrée!', importQ: 'Utiliser cette sauvegarde?', importP: 'Elle contient {n} factures. Elle va remplacer les factures de ce téléphone.',
+    yesImport: 'Oui, l’utiliser', imported: 'Sauvegarde chargée! 🎉', badFile: 'Ce n’est pas une sauvegarde Bill Buddy.',
+    privacy: 'Ta vie privée', privacyP: 'Tout reste sur ce téléphone. Pas de compte, pas de lien avec ta banque, rien n’est envoyé.',
+    privacyLink: 'Lire la politique de confidentialité', about: 'Fait avec 💛 par MOS Arcade', version: 'Version',
+    remindTitle: '{e} {name} arrive bientôt', remindBody1: '{amt} à payer demain ({d}).', remindBody: '{amt} à payer dans {n} jours ({d}).',
+    leftLbl: 'reste', partOf: '{p} payé sur {d}', payments: 'Paiements', payPart: 'Payer une partie', payPartBtn: '+ Ajouter',
+    payAll: '✓ Tout payer ({amt})', editBtn: '✏️ Modifier', close: 'Fermer', paidFull: 'Payée au complet le {d}',
+    partAdded: 'Paiement ajouté! Il reste {amt} 💪', partBad: 'Entre un montant plus grand que 0.', removePart: 'Enlever ce paiement',
+    unpayBtn: 'Marquer comme non payée', partDone: 'C’est tout payé! 🎉',
+    yearT: 'Résumé de l’année', prevY: 'Année précédente', nextY: 'Année suivante', topBills: 'Plus grosses factures de l’année',
+    yTap: 'Touche un mois pour le voir', yNone: 'Aucune facture cette année.', monthTip: '{m} : {p} payé sur {d}',
+    widgetT: 'Widget d’écran d’accueil', widgetP: 'Vois tes prochaines factures sur ton écran d’accueil. Touche longtemps l’écran d’accueil, choisis Widgets, puis Bill Buddy.',
+    wTitle: 'Prochaines factures', wToday: 'Aujourd’hui', wTomorrow: 'Demain', wIn: 'dans {n} jours', wNone: 'Tout est payé! 🎉', wMore: '+{n} autres'
+  }
+};
+const VERSION = '1.1';
+const PRIVACY_URL = 'https://sussy0603.github.io/Arcade/Privacy%20BillBuddy/privacy.html';
+function tr(k, vars) {
+  let s = (WORDS[S.settings.lang] || WORDS.en)[k];
+  if (s === undefined) s = WORDS.en[k] || k;
+  if (vars && typeof s === 'string') s = s.replace(/\{(\w+)\}/g, (m, v) => (vars[v] !== undefined ? vars[v] : m));
+  return s;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (q, el = document) => el.querySelector(q);
+const $$ = (q, el = document) => [...el.querySelectorAll(q)];
+
+/* ══ 4. DATA ═══════════════════════════════════════════ */
+const KEY = 'billbuddy.v1';
+const THEMES = [
+  { id: 'peach', sw: ['#FFF6EC', '#F08A5D', '#4A3428'] },
+  { id: 'ocean', sw: ['#EDF6FC', '#4BA3E3', '#1E3747'] },
+  { id: 'lavender', sw: ['#F7F2FD', '#A68AE8', '#3B2D56'] },
+  { id: 'night', sw: ['#1B2236', '#F5B65B', '#F5EEE3'] },
+  { id: 'mint', sw: ['#F0F8F3', '#4DBFA0', '#24423A'] }
+];
+const EMOJIS = ['🏠', '💡', '💧', '🔥', '📱', '🌐', '📺', '🎵', '🚗', '⛽', '🛡️', '💳', '🏦', '🎓', '🏋️', '🐶', '👶', '🩺', '🛒', '🎁', '✈️', '🧾', '💼', '⭐'];
+const COLORS = ['#F08A5D', '#F2B84B', '#7BC67E', '#4BA3E3', '#A68AE8', '#EE7AA6', '#5BC8C0', '#9C8A7A'];
+const CURRENCIES = ['CAD', 'USD', 'EUR', 'GBP', 'AUD', 'MXN', 'CHF', 'JPY', 'INR', 'BRL'];
+
+function defaults() {
+  const fr = (navigator.language || 'en').toLowerCase().startsWith('fr');
+  return { v: 1, bills: [], paid: {}, part: {}, settings: { lang: fr ? 'fr' : 'en', currency: 'CAD', remind: 3, remindTime: '09:00', sound: true, theme: 'peach', unlocked: ['peach'], askedNotif: false } };
+}
+function load() {
+  const d = defaults();
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return d;
+    const s = JSON.parse(raw);
+    return { v: 1, bills: Array.isArray(s.bills) ? s.bills : [], paid: s.paid && typeof s.paid === 'object' ? s.paid : {},
+      part: s.part && typeof s.part === 'object' ? s.part : {},
+      settings: Object.assign(d.settings, s.settings || {}) };
+  } catch (e) { return d; }
+}
+let S = load();
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('⚠️ Storage full'); }
+  Reminders.schedule();
+  Widget.push();
+}
+
+/* Dates are handled as "day numbers" (days since 1970) so time zones never shift a bill. */
+const DAY = 864e5;
+const dnOf = (y, m, d) => Math.round(Date.UTC(y, m, d) / DAY);      // m is 0-11
+const ymdOf = n => { const t = new Date(n * DAY); return { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate() }; };
+const strOf = n => { const o = ymdOf(n); return o.y + '-' + String(o.m + 1).padStart(2, '0') + '-' + String(o.d).padStart(2, '0'); };
+const dnStr = s => { const [y, m, d] = s.split('-').map(Number); return dnOf(y, m - 1, d); };
+const daysIn = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+function todayDn() { const t = new Date(); return dnOf(t.getFullYear(), t.getMonth(), t.getDate()); }
+const locale = () => (S.settings.lang === 'fr' ? 'fr-CA' : 'en-CA');
+function fmtDay(n, withWeekday) {
+  const o = ymdOf(n);
+  return new Date(o.y, o.m, o.d).toLocaleDateString(locale(), withWeekday ? { weekday: 'long', month: 'long', day: 'numeric' } : { month: 'short', day: 'numeric' });
+}
+const monthName = (y, m) => new Date(y, m, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+function money(cents) {
+  try { return new Intl.NumberFormat(locale(), { style: 'currency', currency: S.settings.currency }).format(cents / 100); }
+  catch (e) { return (cents / 100).toFixed(2) + ' ' + S.settings.currency; }
+}
+function parseAmount(s) {
+  s = String(s || '').replace(/[^\d.,]/g, '');
+  if (!s) return NaN;
+  const lastSep = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
+  if (lastSep >= 0 && s.length - lastSep - 1 <= 2) s = s.slice(0, lastSep).replace(/[.,]/g, '') + '.' + s.slice(lastSep + 1);
+  else s = s.replace(/[.,]/g, '');
+  return Math.round(parseFloat(s) * 100);
+}
+const amountText = cents => (cents / 100).toFixed(2).replace('.', S.settings.lang === 'fr' ? ',' : '.');
+
+/* All the due days of one bill between two day numbers (inclusive) */
+function dueDays(b, from, to) {
+  const start = dnStr(b.due), out = [];
+  if (to < start) return out;
+  const s = ymdOf(start);
+  if (b.repeat === 'once') { if (start >= from && start <= to) out.push(start); return out; }
+  if (b.repeat === 'weekly' || b.repeat === 'biweekly') {
+    const step = b.repeat === 'weekly' ? 7 : 14;
+    let n = start + Math.max(0, Math.ceil((from - start) / step)) * step;
+    for (; n <= to; n += step) out.push(n);
+    return out;
+  }
+  const f = ymdOf(Math.max(from, start)), t = ymdOf(to);
+  if (b.repeat === 'monthly') {
+    for (let y = f.y, m = f.m; y < t.y || (y === t.y && m <= t.m); m === 11 ? (y++, m = 0) : m++) {
+      const n = dnOf(y, m, Math.min(s.d, daysIn(y, m)));
+      if (n >= start && n >= from && n <= to) out.push(n);
+    }
+    return out;
+  }
+  if (b.repeat === 'yearly') {
+    for (let y = f.y; y <= t.y; y++) {
+      const n = dnOf(y, s.m, Math.min(s.d, daysIn(y, s.m)));
+      if (n >= start && n >= from && n <= to) out.push(n);
+    }
+  }
+  return out;
+}
+/* One "item" = one bill on one due day, with its paid record (or null) */
+function itemsBetween(from, to) {
+  const list = [];
+  for (const b of S.bills) for (const n of dueDays(b, from, to)) {
+    const key = b.id + '|' + strOf(n), rec = S.paid[key] || null, amt = rec ? rec.amt : b.amount, part = rec ? 0 : partSum(key);
+    list.push({ b, n, key, rec, amt, part, left: rec ? 0 : Math.max(0, amt - part), name: b.name, emoji: b.emoji, color: b.color });
+  }
+  return list.sort((a, c) => a.n - c.n || a.name.localeCompare(c.name));
+}
+/* Paid records whose bill was deleted (they still count in History) */
+function orphansBetween(from, to) {
+  const ids = new Set(S.bills.map(b => b.id)), out = [];
+  for (const key in S.paid) {
+    const [id, ds] = key.split('|');
+    if (ids.has(id)) continue;
+    const n = dnStr(ds);
+    if (n >= from && n <= to) { const r = S.paid[key]; out.push({ b: null, n, key, rec: r, amt: r.amt, part: 0, left: 0, name: r.name, emoji: r.emoji, color: r.color }); }
+  }
+  return out;
+}
+function monthItems(y, m) {
+  const from = dnOf(y, m, 1), to = dnOf(y, m, daysIn(y, m));
+  return itemsBetween(from, to).concat(orphansBetween(from, to)).sort((a, c) => a.n - c.n);
+}
+function monthTotals(y, m) {
+  let due = 0, paid = 0;
+  for (const it of monthItems(y, m)) { due += it.amt; paid += it.rec ? it.rec.amt : it.part; }
+  return { due, paid, left: Math.max(0, due - paid) };
+}
+/* Partial payments: S.part[key] = [{ at: 'YYYY-MM-DD', amt }] until the bill is fully paid */
+const partsOf = key => (Array.isArray(S.part[key]) ? S.part[key] : []);
+const partSum = key => partsOf(key).reduce((a, p) => a + (p.amt || 0), 0);
+function payFull(key) {
+  const b = S.bills.find(x => x.id === key.split('|')[0]);
+  if (!b || S.paid[key]) return false;
+  const rec = { at: strOf(todayDn()), amt: b.amount, name: b.name, emoji: b.emoji, color: b.color };
+  if (partsOf(key).length) rec.parts = partsOf(key);
+  S.paid[key] = rec; delete S.part[key]; save();
+  return true;
+}
+function yearData(y) {
+  const months = [];
+  let due = 0, paid = 0;
+  const byBill = {};
+  for (let m = 0; m < 12; m++) {
+    const t = monthTotals(y, m); months.push(t); due += t.due; paid += t.paid;
+    for (const it of monthItems(y, m)) {
+      const k = it.b ? it.b.id : it.name;
+      (byBill[k] = byBill[k] || { name: it.name, emoji: it.emoji, total: 0 }).total += it.amt;
+    }
+  }
+  const top = Object.values(byBill).sort((a, c) => c.total - a.total).slice(0, 5);
+  return { months, due, paid, left: Math.max(0, due - paid), top };
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ══ 5. SCREENS ════════════════════════════════════════ */
+let tab = 'bills';
+const now0 = ymdOf(todayDn());
+let calY = now0.y, calM = now0.m, calSel = todayDn();
+
+const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function whenText(it, today) {
+  if (it.rec) return tr('paidOn', { d: fmtDay(dnStr(it.rec.at)) });
+  const diff = it.n - today;
+  if (diff < 0) return diff === -1 ? tr('lateBy1') : tr('lateBy', { n: -diff });
+  if (diff === 0) return tr('dueToday');
+  if (diff === 1) return tr('dueTomorrow');
+  if (diff <= 7) return tr('dueIn', { d: fmtDay(it.n), n: diff });
+  return tr('dueOn', { d: fmtDay(it.n) });
+}
+function rowHTML(it, today) {
+  const late = !it.rec && it.n < today;
+  const cls = it.rec ? 'is-paid' : late ? 'is-late' : '';
+  const label = tr(it.rec ? 'markUnpaid' : 'markPaid', { name: it.name });
+  const partial = !it.rec && it.part > 0;
+  const pct = partial && it.amt ? Math.min(100, Math.round(it.part / it.amt * 100)) : 0;
+  return `<div class="row ${cls}" data-key="${esc(it.key)}">
+    <button class="tapzone" type="button" data-open="${esc(it.b ? it.key : '')}">
+      <span class="emo" style="background:${esc(it.color)}33">${esc(it.emoji)}</span>
+      <span class="info"><span class="name">${esc(it.name)}</span><span class="when">${esc(whenText(it, today))}</span>
+        ${partial ? `<span class="pbar" role="progressbar" aria-label="${esc(tr('partOf', { p: money(it.part), d: money(it.amt) }))}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span>` : ''}</span>
+      <span class="amt">${esc(money(partial ? it.left : it.amt))}${partial ? `<small>${esc(tr('leftLbl'))}</small>` : ''}</span>
+    </button>
+    <button class="check ${it.rec ? 'on' : ''}" type="button" data-pay="${esc(it.key)}" aria-label="${esc(label)}" aria-pressed="${!!it.rec}">${CHECK_SVG}</button>
+  </div>`;
+}
+function totalHTML(y, m, withNav) {
+  const t = monthTotals(y, m), pct = t.due ? Math.round(t.paid / t.due * 100) : 0;
+  return `<div class="total">
+    <div class="head">
+      ${withNav ? `<button class="navbtn" type="button" data-nav="-1" aria-label="${esc(tr('prev'))}">‹</button>` : ''}
+      <h2>${esc(monthName(y, m))}</h2>
+      ${withNav ? `<button class="navbtn" type="button" data-nav="1" aria-label="${esc(tr('next'))}">›</button>` : ''}
+    </div>
+    <div class="nums">
+      <div class="num"><small>${esc(tr('due'))}</small><b>${esc(money(t.due))}</b></div>
+      <div class="num paid"><small>${esc(tr('paid'))}</small><b>${esc(money(t.paid))}</b></div>
+      <div class="num"><small>${esc(tr('left'))}</small><b>${esc(money(t.left))}</b></div>
+    </div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+  </div>`;
+}
+function emptyHTML() {
+  return `<div class="empty"><svg class="buddy" viewBox="0 0 100 100" aria-hidden="true"><use href="#buddy"/></svg>
+    <h3>${esc(tr('emptyT'))}</h3><p>${esc(tr('emptyP'))}</p>
+    <button class="btn" type="button" data-add>+ ${esc(tr('addBill'))}</button></div>`;
+}
+
+function drawBills() {
+  const today = todayDn(), o = ymdOf(today), el = $('#v-bills');
+  if (!S.bills.length && !Object.keys(S.paid).length) { el.innerHTML = emptyHTML(); return; }
+  const late = itemsBetween(today - 366, today - 1).filter(i => !i.rec);
+  const soon = itemsBetween(today, today + 30).filter(i => !i.rec);
+  const paid = monthItems(o.y, o.m).filter(i => i.rec).sort((a, c) => (c.rec.at > a.rec.at ? 1 : -1));
+  let h = totalHTML(o.y, o.m, false);
+  if (late.length) h += `<h2 class="sec late">⏰ ${esc(tr('late'))} <span class="count">${late.length}</span></h2>` + late.map(i => rowHTML(i, today)).join('');
+  h += `<h2 class="sec">🗓️ ${esc(tr('dueSoon'))} <span class="count">${soon.length}</span></h2>`;
+  h += soon.length ? soon.map(i => rowHTML(i, today)).join('') : `<div class="mini">${esc(tr('allDone'))}</div>`;
+  h += `<h2 class="sec paid">✅ ${esc(tr('paidMonth'))} <span class="count">${paid.length}</span></h2>`;
+  h += paid.length ? paid.map(i => rowHTML(i, today)).join('') : `<div class="mini">${esc(tr('noPaid'))}</div>`;
+  el.innerHTML = h;
+}
+
+function drawCal() {
+  const today = todayDn(), el = $('#v-cal');
+  const items = monthItems(calY, calM).filter(i => i.b || i.rec);
+  const byDay = {};
+  for (const it of items) (byDay[it.n] = byDay[it.n] || []).push(it);
+  const first = dnOf(calY, calM, 1), nDays = daysIn(calY, calM);
+  const startW = new Date(calY, calM, 1).getDay();             // Sunday first (Canada)
+  const wk = [...Array(7)].map((_, i) => new Date(2023, 0, 1 + i).toLocaleDateString(locale(), { weekday: 'short' }).replace('.', ''));
+  let g = '';
+  for (let i = 0; i < startW; i++) g += '<div class="day out"></div>';
+  for (let d = 1; d <= nDays; d++) {
+    const n = first + d - 1, list = byDay[n] || [];
+    const dots = list.slice(0, 4).map(it => `<i class="dot ${it.rec ? 'p' : n < today ? 'l' : it.part ? 'h' : ''}" style="background:${esc(it.color)}"></i>`).join('');
+    const lbl = fmtDay(n, true) + (list.length ? ' · ' + list.map(i => i.name).join(', ') : '');
+    g += `<button class="day ${n === today ? 'today' : ''} ${n === calSel ? 'sel' : ''}" type="button" data-day="${n}" aria-label="${esc(lbl)}" aria-pressed="${n === calSel}">${d}<span class="dots">${dots}</span></button>`;
+  }
+  const selList = (calSel >= first && calSel < first + nDays) ? (byDay[calSel] || []) : [];
+  el.innerHTML = totalHTML(calY, calM, true) +
+    `<div class="cal"><div class="wk">${wk.map(w => `<div>${esc(w)}</div>`).join('')}</div><div class="grid">${g}</div>
+     <div class="legend"><span><i class="dot" style="background:var(--accent)"></i>${esc(tr('legendDue'))}</span>
+     <span><i class="dot p"></i>${esc(tr('legendPaid'))}</span><span><i class="dot l"></i>${esc(tr('legendLate'))}</span></div></div>` +
+    `<h2 class="sec" style="text-transform:capitalize">${esc(fmtDay(calSel, true))}</h2>` +
+    (selList.length ? selList.map(i => rowHTML(i, today)).join('') : `<div class="mini">${esc(tr('dayNone'))}</div>`);
+}
+
+let openHist = null, histYear = null;
+function yearHTML(y, minY, maxY, today) {
+  const Y = yearData(y), t = ymdOf(today);
+  const max = Math.max(1, ...Y.months.map(x => x.due));
+  const H = 118;                                  // px for the tallest bar
+  const cols = Y.months.map((x, m) => {
+    const ini = new Date(y, m, 1).toLocaleDateString(locale(), { month: 'narrow' });
+    const full = new Date(y, m, 1).toLocaleDateString(locale(), { month: 'long' });
+    const ph = Math.round(x.paid / max * H), lh = Math.round(x.left / max * H);
+    const tip = tr('monthTip', { m: full, p: money(x.paid), d: money(x.due) });
+    const bar = x.due ? `${lh ? `<i class="seg-l" style="height:${Math.max(3, lh)}px"></i>` : ''}${ph ? `<i class="seg-p" style="height:${Math.max(3, ph)}px"></i>` : ''}` : '<i class="stub"></i>';
+    const isNow = y === t.y && m === t.m, sel = openHist === y + '-' + m;
+    return `<button type="button" class="ycol ${isNow ? 'now' : ''}" data-ym="${y}-${m}" data-tip="${esc(tip)}" aria-label="${esc(tip)}" aria-pressed="${sel}"><span class="stack">${bar}</span><small>${esc(ini)}</small></button>`;
+  }).join('');
+  const top = Y.top.length ? `<div class="top5"><h4>${esc(tr('topBills'))}</h4>${Y.top.map(b => `<div class="trow"><span>${esc(b.emoji)}</span>
+      <span class="tn">${esc(b.name)}<i class="tb" style="width:${Math.max(4, Math.round(b.total / Y.top[0].total * 100))}%"></i></span><b>${esc(money(b.total))}</b></div>`).join('')}</div>` : '';
+  return `<div class="card yr"><div class="head">
+      <button class="navbtn" type="button" data-ynav="-1" aria-label="${esc(tr('prevY'))}" ${y <= minY ? 'disabled style="opacity:.35"' : ''}>‹</button>
+      <div style="text-align:center"><small style="display:block;color:var(--soft);font-weight:800;font-size:14px">📊 ${esc(tr('yearT'))}</small><h3>${y}</h3></div>
+      <button class="navbtn" type="button" data-ynav="1" aria-label="${esc(tr('nextY'))}" ${y >= maxY ? 'disabled style="opacity:.35"' : ''}>›</button></div>
+    <div class="nums">
+      <div class="num"><small>${esc(tr('due'))}</small><b>${esc(money(Y.due))}</b></div>
+      <div class="num paid"><small>${esc(tr('paid'))}</small><b>${esc(money(Y.paid))}</b></div>
+      <div class="num"><small>${esc(tr('left'))}</small><b>${esc(money(Y.left))}</b></div></div>
+    ${Y.due ? `<div class="ychart" role="group" aria-label="${esc(tr('yearT'))} ${y}">${cols}</div>
+    <div class="ylegend"><span><i style="background:var(--green)"></i>${esc(tr('paid'))}</span><span><i style="background:var(--line)"></i>${esc(tr('left'))}</span></div>
+    <div class="ytip" id="ytip">${esc(tr('yTap'))}</div>${top}` : `<p>${esc(tr('yNone'))}</p>`}
+  </div>`;
+}
+function drawHist() {
+  const today = todayDn(), el = $('#v-hist'), t = ymdOf(today);
+  let earliest = today;
+  for (const b of S.bills) earliest = Math.min(earliest, dnStr(b.due));
+  for (const k in S.paid) earliest = Math.min(earliest, dnStr(k.split('|')[1]));
+  if (!S.bills.length && !Object.keys(S.paid).length) { el.innerHTML = `<div class="empty"><svg class="buddy" viewBox="0 0 100 100" aria-hidden="true"><use href="#buddy"/></svg><p>${esc(tr('histEmpty'))}</p></div>`; return; }
+  const e = ymdOf(earliest);
+  if (histYear === null) histYear = t.y;
+  histYear = Math.max(e.y, Math.min(t.y + 1, histYear));
+  let h = yearHTML(histYear, e.y, t.y + 1, today), y = t.y, m = t.m, count = 0;
+  while ((y > e.y || (y === e.y && m >= e.m)) && count < 36) {
+    const items = monthItems(y, m), tot = monthTotals(y, m), id = y + '-' + m, isOpen = openHist === id;
+    const pct = tot.due ? Math.round(tot.paid / tot.due * 100) : 0;
+    h += `<div class="hm" id="hm-${id}"><button type="button" data-hist="${id}" aria-expanded="${isOpen}">
+      <div class="t"><b>${esc(monthName(y, m))}</b><span>${esc(tr('paidOf', { p: money(tot.paid), d: money(tot.due) }))}</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div></button>`;
+    if (isOpen) {
+      h += '<div class="list">' + (items.length ? items.map(it => {
+        const ok = !!it.rec, future = !ok && it.n >= today;
+        const sub = ok ? tr('paidOn', { d: fmtDay(dnStr(it.rec.at)) }) : it.part ? tr('partOf', { p: money(it.part), d: money(it.amt) }) + ' · ' + fmtDay(it.n)
+          : future ? tr('dueOn', { d: fmtDay(it.n) }) : tr('notPaid') + ' · ' + fmtDay(it.n);
+        return `<div class="hrow ${ok ? 'ok' : future ? '' : 'no'}" ${it.b ? `data-hkey="${esc(it.key)}"` : ''}><span class="e">${esc(it.emoji)}</span>
+          <span class="n">${esc(it.name)}<small>${esc(sub)}</small></span>
+          <span class="a">${esc(money(it.amt))}</span></div>`;
+      }).join('') : `<div class="mini">${esc(tr('dayNone'))}</div>`) + '</div>';
+    }
+    h += '</div>';
+    m === 0 ? (y--, m = 11) : m--; count++;
+  }
+  el.innerHTML = h;
+}
+
+function segHTML(name, opts, cur) {
+  return `<div class="seg" role="group">${opts.map(([v, l]) => `<button type="button" data-set="${name}" data-val="${esc(v)}" aria-pressed="${String(v) === String(cur)}">${esc(l)}</button>`).join('')}</div>`;
+}
+function drawSet() {
+  const st = S.settings, el = $('#v-set');
+  const curOpts = CURRENCIES.map(c => {
+    let sym = c;
+    try { sym = new Intl.NumberFormat(locale(), { style: 'currency', currency: c }).formatToParts(0).find(p => p.type === 'currency').value; } catch (e) {}
+    return `<option value="${c}" ${c === st.currency ? 'selected' : ''}>${c} (${esc(sym)})</option>`;
+  }).join('');
+  el.innerHTML = `
+    <div class="card"><h3>🌍 ${esc(tr('language'))}</h3>${segHTML('lang', [['en', 'English'], ['fr', 'Français']], st.lang)}</div>
+    <div class="card"><h3>💰 ${esc(tr('currency'))}</h3><label class="field" style="margin:0"><span class="hide">${esc(tr('currency'))}</span>
+      <select class="inp" id="curSel" aria-label="${esc(tr('currency'))}">${curOpts}</select></label></div>
+    <div class="card"><h3>🔔 ${esc(tr('reminders'))}</h3><p>${esc(tr('remindP'))}</p>
+      ${segHTML('remind', [[0, tr('remindOff')], [1, tr('remind1')], [3, tr('remind3')], [7, tr('remind7')]], st.remind)}
+      <label class="field" style="margin:12px 0 0"><span>${esc(tr('remindTime'))}</span><input class="inp" type="time" id="remTime" value="${esc(st.remindTime)}"></label>
+      <p id="remNote">${Reminders.native() ? '' : esc(tr('remindWeb'))}</p></div>
+    <div class="card"><h3>🎨 ${esc(tr('themes'))}</h3><p>${esc(tr('themeP'))}</p><div class="themes">
+      ${THEMES.map(t => {
+        const has = st.unlocked.includes(t.id);
+        return `<button class="th" type="button" data-theme-pick="${t.id}" aria-pressed="${st.theme === t.id}">
+          <span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>
+          <b>${esc(tr('th_' + t.id))}</b><small>${esc(t.id === 'peach' ? tr('free') : has ? '✓' : tr('locked'))}</small></button>`;
+      }).join('')}</div></div>
+    <div class="card"><h3>📲 ${esc(tr('widgetT'))}</h3><p>${esc(tr('widgetP'))}</p></div>
+    <div class="card"><h3>🔊 ${esc(tr('sounds'))}</h3>${segHTML('sound', [[true, tr('on')], [false, tr('off')]], st.sound)}</div>
+    <div class="card"><h3>📦 ${esc(tr('backup'))}</h3><p>${esc(tr('backupP'))}</p><div class="btns">
+      <button class="btn soft" type="button" id="expBtn">${esc(tr('exportB'))}</button>
+      <button class="btn soft" type="button" id="impBtn">${esc(tr('importB'))}</button></div></div>
+    <div class="card"><h3>🔒 ${esc(tr('privacy'))}</h3><p>${esc(tr('privacyP'))}</p>
+      <p><a class="link" href="${PRIVACY_URL}" target="_blank" rel="noopener">${esc(tr('privacyLink'))}</a></p></div>
+    <p style="text-align:center;color:var(--soft);font-weight:700">${esc(tr('about'))}<br>${esc(tr('version'))} ${VERSION}</p>`;
+  Reminders.checkNote();
+}
+
+function draw() {
+  document.documentElement.lang = S.settings.lang;
+  document.documentElement.dataset.theme = S.settings.theme;
+  const meta = $('meta[name="theme-color"]');
+  meta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#FFF6EC';
+  $$('[data-t]').forEach(e => { e.textContent = tr(e.dataset.t); });
+  $$('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  $$('[data-view]').forEach(v => v.classList.toggle('hide', v.id !== 'v-' + tab));
+  $('#fab').classList.toggle('hide', !(tab === 'bills' || tab === 'cal') || (!S.bills.length && tab === 'bills'));
+  ({ bills: drawBills, cal: drawCal, hist: drawHist, set: drawSet })[tab]();
+}
+
+/* ── tapping things ── */
+document.addEventListener('click', e => {
+  const hk = e.target.closest('[data-hkey]');
+  if (hk) { openDetail(hk.dataset.hkey); return; }
+  const t = e.target.closest('button, a');
+  if (!t) return;
+  if (t.dataset.tab) { tab = t.dataset.tab; Sound.play('tap'); draw(); window.scrollTo(0, 0); return; }
+  if (t.dataset.pay) { togglePaid(t.dataset.pay, t); return; }
+  if (t.dataset.open !== undefined) { if (t.dataset.open) openDetail(t.dataset.open); return; }
+  if (t.dataset.ynav) { histYear += +t.dataset.ynav; Sound.play('tap'); drawHist(); return; }
+  if (t.dataset.ym) {
+    const [yy, mm] = t.dataset.ym.split('-').map(Number);
+    openHist = yy + '-' + mm; drawHist();
+    const tipEl = $('#ytip'); if (tipEl) tipEl.textContent = t.dataset.tip;
+    const target = $('#hm-' + yy + '-' + mm); if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  if (t.hasAttribute('data-add') || t.id === 'fab') { openEditor(null); return; }
+  if (t.dataset.nav) { calM += +t.dataset.nav; if (calM < 0) { calM = 11; calY--; } if (calM > 11) { calM = 0; calY++; }
+    calSel = (calY === ymdOf(todayDn()).y && calM === ymdOf(todayDn()).m) ? todayDn() : dnOf(calY, calM, 1); Sound.play('tap'); drawCal(); return; }
+  if (t.dataset.day) { calSel = +t.dataset.day; drawCal(); const b = $(`[data-day="${calSel}"]`); b && b.focus(); return; }
+  if (t.dataset.hist) { openHist = openHist === t.dataset.hist ? null : t.dataset.hist; drawHist(); return; }
+  if (t.dataset.set) { setSetting(t.dataset.set, t.dataset.val); return; }
+  if (t.dataset.themePick) { pickTheme(t.dataset.themePick); return; }
+  if (t.id === 'expBtn') { Backup.export(); return; }
+  if (t.id === 'impBtn') { $('#importFile').value = ''; $('#importFile').click(); return; }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'curSel') { S.settings.currency = e.target.value; save(); draw(); }
+  if (e.target.id === 'remTime') { S.settings.remindTime = e.target.value || '09:00'; save(); toast(tr('saved')); }
+  if (e.target.id === 'importFile' && e.target.files[0]) Backup.import(e.target.files[0]);
+});
+async function setSetting(k, v) {
+  if (k === 'lang') S.settings.lang = v;
+  if (k === 'sound') S.settings.sound = v === 'true';
+  if (k === 'remind') { S.settings.remind = +v; if (+v) await Reminders.ask(); }
+  save(); Sound.play('tap'); draw();
+}
+
+function togglePaid(key, btn) {
+  const [id, ds] = key.split('|');
+  const b = S.bills.find(x => x.id === id);
+  if (S.paid[key]) {
+    delete S.paid[key]; delete S.part[key]; save(); Sound.play('undo'); toast(tr('unpaidT')); draw(); return;
+  }
+  if (!b || !payFull(key)) return;
+  // happy moment: pop the check, sparkles, chime — then move the row to "Paid"
+  btn.classList.add('on', 'pop');
+  const row = btn.closest('.row'); row.classList.remove('is-late'); row.classList.add('is-paid');
+  burst(btn); Sound.play('yay');
+  const yay = tr('yay'); toast(yay[Math.floor(Math.random() * yay.length)]);
+  setTimeout(draw, 750);
+}
+function burst(el) {
+  const r = el.getBoundingClientRect(), cx = r.left + r.width / 2 - 10, cy = r.top + r.height / 2 - 12;
+  const bits = ['✨', '💚', '⭐', '🎉', '💛', '✨', '🌟', '💚', '✨', '💸'];
+  bits.forEach((ch, i) => {
+    const s = document.createElement('span'); s.className = 'spark'; s.textContent = ch;
+    const a = (i / bits.length) * Math.PI * 2 + Math.random() * .4, d = 60 + Math.random() * 50;
+    s.style.cssText = `--x0:${cx}px;--y0:${cy}px;--x1:${cx + Math.cos(a) * d}px;--y1:${cy + Math.sin(a) * d - 30}px;--r:${(Math.random() * 80 - 40) | 0}deg`;
+    document.body.appendChild(s); setTimeout(() => s.remove(), 950);
+  });
+}
+
+/* ══ 6. SHEETS (pop-up panels) ═════════════════════════ */
+const Sheet = {
+  open(html, onOpen) {
+    const sh = $('#sheet'), sc = $('#scrim');
+    sh.innerHTML = '<div class="grab"></div>' + html;
+    sc.classList.remove('hide'); requestAnimationFrame(() => { sc.classList.add('show'); sh.classList.add('show'); });
+    this.isOpen = true; this.last = document.activeElement;
+    onOpen && onOpen(sh);
+    setTimeout(() => { const f = sh.querySelector('[autofocus], input, button'); f && f.focus({ preventScroll: true }); }, 300);
+  },
+  close() {
+    const sh = $('#sheet'), sc = $('#scrim');
+    sh.classList.remove('show'); sc.classList.remove('show');
+    setTimeout(() => { sc.classList.add('hide'); if (!this.isOpen) sh.innerHTML = ''; }, 280);
+    this.isOpen = false; try { this.last && this.last.focus({ preventScroll: true }); } catch (e) {}
+  },
+  isOpen: false
+};
+$('#scrim').addEventListener('click', () => Sheet.close());
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && Sheet.isOpen) Sheet.close(); });
+
+function confirmBox(title, text, yesLabel, danger, onYes) {
+  Sheet.open(`<h2 id="sheetTitle">${esc(title)}</h2><p style="color:var(--soft);margin:0 0 6px">${esc(text)}</p>
+    <div class="btns"><button class="btn ${danger ? 'danger' : ''}" type="button" id="cYes">${esc(yesLabel)}</button>
+    <button class="btn soft" type="button" id="cNo">${esc(tr('cancel'))}</button></div>`, sh => {
+    $('#cYes', sh).onclick = () => { Sheet.close(); onYes(); };
+    $('#cNo', sh).onclick = () => Sheet.close();
+  });
+}
+
+function openEditor(id) {
+  const b = id ? S.bills.find(x => x.id === id) : null;
+  const tDay = (tab === 'cal' && calSel >= todayDn()) ? calSel : todayDn();
+  const f = b ? Object.assign({}, b) : { name: '', amount: null, due: strOf(tDay), repeat: 'monthly', emoji: '🧾', color: COLORS[0], note: '' };
+  const reps = ['once', 'weekly', 'biweekly', 'monthly', 'yearly'];
+  Sheet.open(`<h2 id="sheetTitle">${esc(tr(b ? 'editBill' : 'newBill'))}</h2>
+    <form id="billForm" novalidate>
+      <label class="field"><span>${esc(tr('name'))}</span><input class="inp" id="fName" maxlength="40" autocomplete="off" placeholder="${esc(tr('namePh'))}" value="${esc(f.name)}"></label>
+      <div class="err" id="eName"></div>
+      <div class="row2">
+        <label class="field"><span>${esc(tr('amount'))}</span><input class="inp" id="fAmt" inputmode="decimal" autocomplete="off" placeholder="0${S.settings.lang === 'fr' ? ',' : '.'}00" value="${f.amount != null ? esc(amountText(f.amount)) : ''}"></label>
+        <label class="field"><span>${esc(tr('dueDate'))}</span><input class="inp" id="fDue" type="date" value="${esc(f.due)}"></label>
+      </div>
+      <div class="err" id="eAmt"></div>
+      <div class="field"><span>${esc(tr('repeat'))}</span><div class="seg" role="group" id="fRep">
+        ${reps.map(r => `<button type="button" data-rep="${r}" aria-pressed="${f.repeat === r}">${esc(tr(r))}</button>`).join('')}</div></div>
+      <div class="field"><span>${esc(tr('emoji'))}</span><div class="emojis" role="group" id="fEmo">
+        ${EMOJIS.map(x => `<button type="button" data-emo="${x}" aria-pressed="${f.emoji === x}" aria-label="${x}">${x}</button>`).join('')}</div></div>
+      <div class="field"><span>${esc(tr('color'))}</span><div class="colors" role="group" id="fCol">
+        ${COLORS.map(c => `<button type="button" data-col="${c}" aria-pressed="${f.color === c}" aria-label="${c}" style="background:${c}"></button>`).join('')}</div></div>
+      <label class="field"><span>${esc(tr('note'))}</span><textarea class="inp" id="fNote" maxlength="300" placeholder="${esc(tr('notePh'))}">${esc(f.note || '')}</textarea></label>
+      <div class="btns">
+        <button class="btn" type="submit">✓ ${esc(tr('save'))}</button>
+        ${b ? `<button class="btn danger" type="button" id="fDel">${esc(tr('del'))}</button>` : ''}
+        <button class="btn soft" type="button" id="fCancel">${esc(tr('cancel'))}</button>
+      </div>
+    </form>`, sh => {
+    const pick = (group, attr, key) => $(group, sh).addEventListener('click', e => {
+      const t = e.target.closest('button'); if (!t) return;
+      f[key] = t.dataset[attr]; $$('button', $(group, sh)).forEach(x => x.setAttribute('aria-pressed', x === t)); Sound.play('tap');
+    });
+    pick('#fRep', 'rep', 'repeat'); pick('#fEmo', 'emo', 'emoji'); pick('#fCol', 'col', 'color');
+    $('#fCancel', sh).onclick = () => Sheet.close();
+    if (b) $('#fDel', sh).onclick = () => confirmBox(tr('delQ', { name: b.name }), tr('delP'), tr('yesDel'), true, () => {
+      S.bills = S.bills.filter(x => x.id !== b.id);
+      for (const k in S.part) if (k.startsWith(b.id + '|')) delete S.part[k];
+      save(); toast(tr('deleted')); draw();
+    });
+    $('#billForm', sh).addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = $('#fName', sh).value.trim(), amt = parseAmount($('#fAmt', sh).value), due = $('#fDue', sh).value;
+      $('#eName', sh).textContent = name ? '' : tr('needName');
+      $('#eAmt', sh).textContent = !(amt >= 0) ? tr('needAmt') : !/^\d{4}-\d\d-\d\d$/.test(due) ? tr('needDate') : '';
+      if (!name || !(amt >= 0) || !/^\d{4}-\d\d-\d\d$/.test(due)) { Sound.play('undo'); return; }
+      const rec = { id: b ? b.id : uid(), name, amount: amt, due, repeat: f.repeat, emoji: f.emoji, color: f.color, note: $('#fNote', sh).value.trim(), created: b ? b.created : Date.now() };
+      if (b) S.bills[S.bills.indexOf(b)] = rec; else S.bills.push(rec);
+      const first = !b && S.bills.length === 1;
+      save(); Sheet.close(); Sound.play('tap'); toast(tr('saved'));
+      if (tab === 'cal') { calSel = dnStr(due); const o = ymdOf(calSel); calY = o.y; calM = o.m; }
+      draw();
+      if (first && S.settings.remind && !S.settings.askedNotif) { S.settings.askedNotif = true; save(); Reminders.ask(); }
+    });
+  });
+}
+
+/* Bill details: pay all, pay part of it, see payments, edit */
+function openDetail(key) {
+  const [id, ds] = key.split('|');
+  const b = S.bills.find(x => x.id === id);
+  if (!b) return;
+  const render = () => {
+    const today = todayDn(), n = dnStr(ds), rec = S.paid[key] || null, amt = rec ? rec.amt : b.amount;
+    const parts = rec ? (rec.parts || []) : partsOf(key), part = rec ? amt : partSum(key), left = rec ? 0 : Math.max(0, amt - part);
+    const it = { b, n, key, rec, amt, part, left, name: b.name, emoji: b.emoji, color: b.color };
+    const late = !rec && n < today, pct = amt ? Math.min(100, Math.round(part / amt * 100)) : 0;
+    const plist = parts.map((p, i) => `<div class="prow"><span>${esc(fmtDay(dnStr(p.at)))}</span><b>${esc(money(p.amt))}</b>
+        ${rec ? '' : `<button type="button" data-rm="${i}" aria-label="${esc(tr('removePart'))}">✕</button>`}</div>`).join('');
+    return `<div class="dt-top"><span class="emo" style="background:${esc(b.color)}33">${esc(b.emoji)}</span>
+        <div><h2 id="sheetTitle">${esc(b.name)}</h2><div class="when ${late ? 'late' : ''}">${esc(rec ? tr('paidFull', { d: fmtDay(dnStr(rec.at)) }) : whenText(it, today))}</div></div></div>
+      <div class="dt-big">${esc(money(rec || !part ? amt : left))}${!rec && part ? ` <small style="font-size:16px;color:var(--soft)">${esc(tr('leftLbl'))}</small>` : ''}</div>
+      ${part && !rec ? `<p class="dt-sub">${esc(tr('partOf', { p: money(part), d: money(amt) }))}</p><div class="bar"><i style="width:${pct}%"></i></div>` : ''}
+      ${b.note ? `<div class="dt-note">📝 ${esc(b.note)}</div>` : ''}
+      ${parts.length ? `<div class="plist"><h3 style="margin:8px 0 4px;font-size:17px">${esc(tr('payments'))}</h3>${plist}</div>` : ''}
+      ${rec ? '' : `<form class="payrow" id="partForm" novalidate>
+        <label class="field" style="margin:0"><span>${esc(tr('payPart'))}</span><input class="inp" id="partAmt" inputmode="decimal" autocomplete="off" placeholder="0${S.settings.lang === 'fr' ? ',' : '.'}00"></label>
+        <button class="btn soft" type="submit">${esc(tr('payPartBtn'))}</button></form><div class="err" id="partErr" style="margin:6px 4px 0"></div>`}
+      <div class="btns">
+        ${rec ? `<button class="btn soft" type="button" id="dUnpay">${esc(tr('unpayBtn'))}</button>`
+              : `<button class="btn green" type="button" id="dPayAll">${esc(tr('payAll', { amt: money(left) }))}</button>`}
+        <button class="btn soft" type="button" id="dEdit">${esc(tr('editBtn'))}</button>
+        <button class="btn soft" type="button" id="dClose">${esc(tr('close'))}</button>
+      </div>`;
+  };
+  const celebrate = msg => { Sheet.close(); Sound.play('yay'); toast(msg); draw();
+    const row = $(`.row[data-key="${CSS.escape(key)}"] .check`); if (row) burst(row); };
+  const wire = sh => {
+    $('#dClose', sh).onclick = () => Sheet.close();
+    $('#dEdit', sh).onclick = () => openEditor(b.id);
+    const un = $('#dUnpay', sh);
+    if (un) un.onclick = () => { delete S.paid[key]; delete S.part[key]; save(); Sound.play('undo'); toast(tr('unpaidT')); Sheet.close(); draw(); };
+    const all = $('#dPayAll', sh);
+    if (all) all.onclick = () => { if (payFull(key)) { const y = tr('yay'); celebrate(y[Math.floor(Math.random() * y.length)]); } };
+    $$('[data-rm]', sh).forEach(x => x.onclick = () => {
+      const list = partsOf(key).slice(); list.splice(+x.dataset.rm, 1);
+      if (list.length) S.part[key] = list; else delete S.part[key];
+      save(); Sound.play('undo'); refresh(); draw();
+    });
+    const f = $('#partForm', sh);
+    if (f) f.addEventListener('submit', e => {
+      e.preventDefault();
+      const v = parseAmount($('#partAmt', sh).value), amt = b.amount, left = Math.max(0, amt - partSum(key));
+      if (!(v > 0)) { $('#partErr', sh).textContent = tr('partBad'); Sound.play('undo'); return; }
+      S.part[key] = partsOf(key).concat([{ at: strOf(todayDn()), amt: Math.min(v, left || v) }]);
+      if (v >= left) { payFull(key); celebrate(tr('partDone')); return; }
+      save(); Sound.play('tap'); toast(tr('partAdded', { amt: money(left - v) })); refresh(); draw();
+    });
+  };
+  const refresh = () => { const sh = $('#sheet'); sh.innerHTML = '<div class="grab"></div>' + render(); wire(sh); };
+  Sheet.open(render(), wire);
+}
+
+function pickTheme(id) {
+  const st = S.settings;
+  if (st.unlocked.includes(id)) { st.theme = id; save(); Sound.play('tap'); draw(); return; }
+  const name = tr('th_' + id);
+  Sheet.open(`<h2 id="sheetTitle">${esc(tr('unlockQ', { t: name }))}</h2><p style="color:var(--soft)">${esc(tr('unlockP', { t: name }))}</p>
+    <div class="btns"><button class="btn" type="button" id="aYes">${esc(tr('watch'))}</button>
+    <button class="btn soft" type="button" id="aNo">${esc(tr('noThanks'))}</button></div>`, sh => {
+    $('#aNo', sh).onclick = () => Sheet.close();
+    $('#aYes', sh).onclick = async () => {
+      Sheet.close();
+      if (await Ads.show()) {
+        if (!st.unlocked.includes(id)) st.unlocked.push(id);
+        st.theme = id; save(); Sound.play('yay'); toast(tr('unlocked', { t: name })); draw();
+      }
+    };
+  });
+}
+
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => (el.style.opacity = 0), 2200); }
+
+/* soft little sounds made in code (no files) */
+const Sound = {
+  ctx: null,
+  tone(f, d, type = 'sine', g = .09, delay = 0) {
+    const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), a = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(a).connect(c.destination); o.start(t); o.stop(t + d + .03);
+  },
+  play(n) {
+    if (!S.settings.sound) return;
+    try {
+      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (n === 'tap') this.tone(620, .06, 'triangle', .05);
+      if (n === 'undo') this.tone(330, .14, 'triangle', .06);
+      if (n === 'yay') [523, 659, 784, 1047].forEach((f, i) => this.tone(f, .16, 'triangle', .08, i * .07));
+    } catch (e) {}
+  }
+};
+
+/* ══ 7. PHONE ══════════════════════════════════════════ */
+const CAP = window.Capacitor;
+const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
+const plug = n => (NATIVE && CAP.Plugins ? CAP.Plugins[n] : null);
+
+/* Reminders = notifications scheduled ON the phone. Nothing goes online. */
+const Reminders = {
+  native() { return !!plug('LocalNotifications'); },
+  async ask() {
+    const LN = plug('LocalNotifications'); if (!LN) return;
+    try { let p = await LN.checkPermissions(); if (p.display !== 'granted') p = await LN.requestPermissions(); } catch (e) {}
+    this.schedule(); this.checkNote();
+  },
+  async checkNote() {
+    const LN = plug('LocalNotifications'), el = $('#remNote'); if (!LN || !el) return;
+    try { const p = await LN.checkPermissions(); el.textContent = (S.settings.remind && p.display === 'denied') ? tr('remindDenied') : ''; } catch (e) {}
+  },
+  busy: null,
+  schedule() {
+    clearTimeout(this.busy);
+    this.busy = setTimeout(() => this._schedule(), 400);       // wait for quick taps to settle
+  },
+  async _schedule() {
+    const LN = plug('LocalNotifications'); if (!LN) return;
+    try {
+      const pend = await LN.getPending();
+      if (pend.notifications && pend.notifications.length) await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+      const days = S.settings.remind;
+      if (!days) return;
+      const p = await LN.checkPermissions(); if (p.display !== 'granted') return;
+      const [hh, mm] = (S.settings.remindTime || '09:00').split(':').map(Number), now = Date.now(), today = todayDn();
+      const list = [];
+      for (const it of itemsBetween(today, today + 120)) {
+        if (it.rec) continue;
+        const o = ymdOf(it.n - days), at = new Date(o.y, o.m, o.d, hh || 0, mm || 0);
+        if (at.getTime() <= now + 60e3) continue;
+        list.push({
+          id: list.length + 1, channelId: 'bills',
+          title: tr('remindTitle', { e: it.emoji, name: it.name }),
+          body: tr(days === 1 ? 'remindBody1' : 'remindBody', { amt: money(it.left), n: days, d: fmtDay(it.n) }),
+          schedule: { at, allowWhileIdle: true }
+        });
+        if (list.length >= 60) break;
+      }
+      if (list.length) await LN.schedule({ notifications: list });
+    } catch (e) {}
+  },
+  async init() {
+    const LN = plug('LocalNotifications'); if (!LN) return;
+    try { await LN.createChannel({ id: 'bills', name: S.settings.lang === 'fr' ? 'Rappels de factures' : 'Bill reminders', importance: 4, visibility: 1 }); } catch (e) {}
+    LN.addListener('localNotificationActionPerformed', () => { tab = 'bills'; Sheet.close(); draw(); });
+    this.schedule();
+  }
+};
+
+/* Backup file: you choose where it goes (your phone's files, Drive…). The app never uploads it. */
+const Backup = {
+  async export() {
+    const data = JSON.stringify({ app: 'billbuddy', v: 1, at: new Date().toISOString(), bills: S.bills, paid: S.paid, part: S.part, settings: S.settings }, null, 1);
+    const name = 'billbuddy-backup-' + strOf(todayDn()) + '.json';
+    try {
+      const BB = plug('BillBuddy');
+      if (BB) { const r = await BB.saveFile({ name, content: data, mime: 'application/json' }); if (r && r.saved) toast(tr('exported')); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); toast(tr('exported'));
+    } catch (e) {}
+  },
+  async import(file) {
+    try {
+      const d = JSON.parse(await file.text());
+      if (d.app !== 'billbuddy' || !Array.isArray(d.bills)) throw 0;
+      const bills = d.bills.filter(b => b && b.id && typeof b.name === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.due) && Number.isFinite(b.amount));
+      confirmBox(tr('importQ'), tr('importP', { n: bills.length }), tr('yesImport'), false, () => {
+        const keepTheme = S.settings;
+        S.bills = bills; S.paid = d.paid && typeof d.paid === 'object' ? d.paid : {};
+        S.part = d.part && typeof d.part === 'object' ? d.part : {};
+        S.settings = Object.assign({}, keepTheme, d.settings || {});
+        S.settings.unlocked = [...new Set([...(keepTheme.unlocked || []), ...((d.settings && d.settings.unlocked) || [])])];
+        save(); tab = 'bills'; draw(); Sound.play('yay'); toast(tr('imported'));
+      });
+    } catch (e) { toast(tr('badFile')); }
+  }
+};
+
+/* Home-screen widget: the app hands its next unpaid bills to the phone (stays on the phone). */
+const Widget = {
+  t: null,
+  push() { clearTimeout(this.t); this.t = setTimeout(() => this._push(), 500); },
+  async _push() {
+    const BB = plug('BillBuddy'); if (!BB || !BB.updateWidget) return;
+    try {
+      const today = todayDn(), all = itemsBetween(today - 366, today + 90).filter(i => !i.rec);
+      const items = all.slice(0, 3).map(i => ({ n: i.name, e: i.emoji, a: money(i.left), d: strOf(i.n) }));
+      const cs = getComputedStyle(document.documentElement), c = k => cs.getPropertyValue(k).trim();
+      const L = { title: tr('wTitle'), today: tr('wToday'), tomorrow: tr('wTomorrow'), inDays: tr('wIn'),
+        late1: tr('lateBy1'), late: tr('lateBy'), none: tr('wNone'), more: tr('wMore') };
+      await BB.updateWidget({ data: JSON.stringify({ items, count: all.length, L,
+        c: { bg: c('--card'), ink: c('--ink'), soft: c('--soft'), red: c('--red'), accent: c('--btn') } }) });
+    } catch (e) {}
+  }
+};
+
+/* Optional rewarded ads (only to unlock themes). Change the ID to your real AdMob one before release.
+   The one below is Google's official TEST id. */
+const Ads = {
+  REWARDED_ID: 'ca-app-pub-3940256099942544/5224354917',
+  plugin: null, ready: false, loading: false,
+  async init() {
+    this.plugin = plug('AdMob'); if (!this.plugin) return;
+    try { await this.plugin.initialize({}); } catch (e) {}
+    this.load();
+  },
+  async load() {
+    if (!this.plugin || this.loading || this.ready) return;
+    this.loading = true;
+    try { await this.plugin.prepareRewardVideoAd({ adId: this.REWARDED_ID }); this.ready = true; }
+    catch (e) { this.ready = false; setTimeout(() => this.load(), 30e3); }
+    this.loading = false;
+  },
+  async show() {                                   // true only if the video was watched
+    if (!NATIVE) return fakeAd();                  // browser test: pretend video
+    if (!this.plugin) return false;
+    if (!this.ready) { this.load(); toast(tr('adFail')); return false; }
+    this.ready = false;
+    let rewarded = false;
+    const h = await this.plugin.addListener('onRewardedVideoAdReward', () => { rewarded = true; });
+    try { const r = await this.plugin.showRewardVideoAd(); if (r && r.amount !== undefined) rewarded = true; } catch (e) {}
+    try { h.remove(); } catch (e) {}
+    this.load();
+    return rewarded;
+  }
+};
+function fakeAd() {
+  return new Promise(res => {
+    const d = document.createElement('div'); d.id = 'fakead';
+    d.innerHTML = '<div>' + esc(tr('adWatch')) + '</div><div class="n">3</div>';
+    document.body.appendChild(d);
+    let n = 3;
+    const iv = setInterval(() => { n--; d.querySelector('.n').textContent = n; if (n <= 0) { clearInterval(iv); d.remove(); res(true); } }, 1000);
+  });
+}
+
+/* Android back button + coming back to the app */
+const APP = plug('App');
+if (APP) {
+  APP.addListener('backButton', () => {
+    if (Sheet.isOpen) Sheet.close();
+    else if (tab !== 'bills') { tab = 'bills'; draw(); }
+    else APP.minimizeApp ? APP.minimizeApp() : APP.exitApp();
+  });
+  APP.addListener('resume', () => { draw(); Reminders.schedule(); Widget.push(); });
+}
+
+/* start */
+draw();
+Reminders.init();
+Ads.init();
+Widget.push();
+</script>
+</body>
+</html>

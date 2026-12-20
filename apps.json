@@ -30,5 +30,13 @@
     "url": "apps/flashdeck/index.html",
     "category": "Learning",
     "addedAt": 1792608527707
+  },
+  {
+    "id": "billbuddy",
+    "name": "Bill Buddy",
+    "description": "A cozy bill calendar: tap ✓ when it's paid, pay a bill in parts, reminders and a yearly summary. Everything stays on your device.",
+    "url": "apps/billbuddy/index.html",
+    "category": "Productivity",
+    "addedAt": 1797807976119
   }
 ]
